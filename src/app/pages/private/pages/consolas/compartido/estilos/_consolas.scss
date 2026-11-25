@@ -1,0 +1,128 @@
+// Tokens y clases de marca de las consolas (Revo OS docs/BRAND.md).
+// Se cargan una sola vez desde el shell, con ViewEncapsulation.None, y todo
+// queda bajo `.consola` para que no se filtre al resto de la app.
+//
+// Marino dominante. Naranja solo en la barra de 3px del encabezado de la
+// consola: una por página. Errores y avisos van en marino, nunca en naranja.
+@use "sass:map";
+@use "theme" as t;
+
+.consola {
+  --c-marino: #{map.get(t.$primary-color, 500)};
+  --c-marino-hover: #{map.get(t.$primary-color, 600)};
+  --c-marino-oscuro: #{map.get(t.$primary-color, 700)};
+  --c-texto-2: #{map.get(t.$primary-color, 400)};
+  --c-acero: #{map.get(t.$primary-color, 300)};
+  --c-niebla: #{map.get(t.$primary-color, 250)};
+  --c-borde: #{map.get(t.$primary-color, 200)};
+  --c-panel: #{map.get(t.$primary-color, 100)};
+  --c-acento: #{map.get(t.$secondary-color, 500)};
+  --c-fondo: #fff;
+
+  font-family: "Inter", sans-serif;
+  color: var(--c-marino-oscuro);
+  line-height: 1.55;
+
+  .c-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--c-acero);
+    margin: 0 0 12px;
+  }
+
+  .c-titulo-seccion {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--c-marino-oscuro);
+    margin: 0 0 8px;
+  }
+
+  .c-tarjeta {
+    background: var(--c-fondo);
+    border: 1px solid var(--c-borde);
+    border-radius: 8px;
+    padding: 20px 24px;
+  }
+
+  .c-datos {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 8px 24px;
+    margin: 0;
+    font-size: 14px;
+
+    dt { font-weight: 600; color: var(--c-acero); }
+    dd { margin: 0; }
+  }
+
+  .c-vacio {
+    font-size: 14px;
+    color: var(--c-acero);
+    margin: 0;
+  }
+
+  .c-boton {
+    display: inline-block;
+    font: 600 13px "Inter", sans-serif;
+    padding: 9px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--c-marino);
+    background: var(--c-marino);
+    color: #fff;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover { background: var(--c-marino-hover); }
+    &:disabled { opacity: 0.5; cursor: default; }
+
+    &--secundario {
+      background: transparent;
+      color: var(--c-marino);
+      &:hover { background: var(--c-panel); }
+    }
+  }
+
+  // Aviso en línea, junto a lo que falló. Sin toasts para errores.
+  .c-aviso {
+    background: var(--c-panel);
+    border-left: 3px solid var(--c-marino);
+    border-radius: 0 6px 6px 0;
+    padding: 14px 18px;
+    font-size: 14px;
+
+    &__titulo { display: block; font-weight: 700; margin-bottom: 2px; }
+    &__mensaje { margin: 0; color: var(--c-texto-2); }
+
+    details { margin-top: 8px; font-size: 12px; color: var(--c-acero); }
+    summary { cursor: pointer; }
+    code { display: block; margin-top: 4px; word-break: break-word; }
+    .c-boton { margin-top: 12px; }
+  }
+
+  // Tablas: encabezado marino, filas alternas y solo bordes horizontales.
+  .c-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+
+    th {
+      background: var(--c-marino);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-align: left;
+      padding: 10px 12px;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--c-borde);
+    }
+
+    tbody tr:nth-child(even) { background: var(--c-panel); }
+  }
+}

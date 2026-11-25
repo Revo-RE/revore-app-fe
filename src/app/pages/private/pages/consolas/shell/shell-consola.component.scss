@@ -1,0 +1,84 @@
+// Estilos del marco + estilos compartidos de todas las pantallas de consola.
+// Este componente usa ViewEncapsulation.None: todo debe quedar bajo `.consola`.
+@use "../compartido/estilos/consolas";
+
+.consola {
+  padding: 32px 40px;
+  max-width: 1200px;
+  box-sizing: border-box;
+
+  &__encabezado {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    margin-bottom: 20px;
+  }
+
+  // La única barra naranja de la página.
+  &__titulo {
+    border-left: 3px solid var(--c-acento);
+    padding-left: 14px;
+
+    h1 {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--c-marino-oscuro);
+      margin: 0 0 2px;
+    }
+  }
+
+  &__quien {
+    margin: 0;
+    font-size: 14px;
+    color: var(--c-texto-2);
+  }
+
+  &__semana {
+    text-align: right;
+
+    .c-label { margin: 0; }
+    strong { display: block; font-size: 18px; font-weight: 700; }
+  }
+
+  &__rango {
+    font-size: 13px;
+    color: var(--c-acero);
+  }
+
+  &__prueba {
+    background: var(--c-marino-oscuro);
+    color: #fff;
+    border-radius: 6px;
+    padding: 10px 16px;
+    margin-bottom: 20px;
+    font-size: 13px;
+
+    strong {
+      letter-spacing: 0.12em;
+      margin-right: 10px;
+    }
+  }
+
+  &__nav {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--c-borde);
+    margin-bottom: 24px;
+
+    a {
+      padding: 10px 14px;
+      margin-bottom: -1px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--c-acero);
+      text-decoration: none;
+      border-bottom: 2px solid transparent;
+
+      &.activo {
+        color: var(--c-marino);
+        border-bottom-color: var(--c-marino);
+      }
+    }
+  }
+}

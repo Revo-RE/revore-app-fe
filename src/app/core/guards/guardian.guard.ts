@@ -9,7 +9,7 @@ export const GuardianGuard: CanActivateFn = async (route, state) => {
   const router  = inject(Router);
   const commonS = inject(CommonService);
 
-  if (state.url.startsWith('/dashboard/sales-tools')) {
+  if (state.url.startsWith('/dashboard/sales-tools') || state.url.startsWith('/dashboard/consolas')) {
     const { data } = await inject(SupabaseService).db.auth.getSession();
     if (!data.session) { router.navigateByUrl('/login'); return false; }
     return true;

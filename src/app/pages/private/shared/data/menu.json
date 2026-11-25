@@ -105,6 +105,13 @@
     ]
   },
   {
+    "name": "Consolas",
+    "icon": "chart.svg",
+    "link": "/dashboard/consolas",
+    "active": true,
+    "children": []
+  },
+  {
     "name": "IA Tools",
     "icon": "ia.svg",
     "link": "/dashboard/ia",

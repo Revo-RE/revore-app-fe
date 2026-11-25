@@ -26,7 +26,8 @@
       "@private/*": ["./src/app/pages/private/*"],
       "@public/*": ["./src/app/pages/public/*"],
       "@core/*": ["./src/app/core/*"],
-      "@revore/*": ["./src/app/pages/revore-self-service/*"]
+      "@revore/*": ["./src/app/pages/revore-self-service/*"],
+      "@consolas/*": ["./src/app/pages/private/pages/consolas/*"]
     },
     "lib": [
       "ES2022",

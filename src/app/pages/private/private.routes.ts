@@ -39,6 +39,10 @@ export const routes: Routes = [
                 canActivate: [revoreAuthGuard]
             },
             {
+                path: 'consolas',
+                loadChildren: () => import('@consolas/consolas.routes').then(r => r.consolasRoutes)
+            },
+            {
                 path: 'ia',
                 loadChildren: () => import('./pages/ia/ia.routes').then(r => r.iaRoutes),
             },

@@ -1,0 +1,47 @@
+<section class="consola">
+  <header class="consola__encabezado">
+    <div class="consola__titulo">
+      <h1>{{ titulo() }}</h1>
+      @if (perfil(); as p) {
+        <p class="consola__quien">{{ p.nombre }} · {{ etiquetaRol[p.rol] }}</p>
+      }
+    </div>
+
+    @if (perfil()) {
+      <div class="consola__semana">
+        <span class="c-label">Semana en curso</span>
+        @if (semana(); as s) {
+          <strong>{{ s }}</strong>
+          <span class="consola__rango">{{ rango() }}</span>
+        } @else if (errorSemana()) {
+          <span class="consola__rango">No disponible</span>
+        } @else {
+          <span class="consola__rango">…</span>
+        }
+      </div>
+    }
+  </header>
+
+  @if (esPrueba()) {
+    <div class="consola__prueba" role="status">
+      <strong>PRUEBA</strong>
+      Estás usando el CSA de prueba. Lo que registres se guarda en producción y no se borra;
+      los títulos de las actividades de prueba empiezan con [PRUEBA].
+    </div>
+  }
+
+  @if (nav().length > 1) {
+    <nav class="consola__nav" aria-label="Pantallas de la consola">
+      @for (item of nav(); track item.ruta) {
+        <a
+          [routerLink]="item.ruta"
+          routerLinkActive="activo"
+          [routerLinkActiveOptions]="{ exact: !!item.exacto }"
+          >{{ item.etiqueta }}</a
+        >
+      }
+    </nav>
+  }
+
+  <router-outlet />
+</section>

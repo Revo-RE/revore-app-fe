@@ -1,0 +1,103 @@
+import { Injectable, inject } from '@angular/core';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SupabaseService } from '@revore/services/supabase.service';
+import type { Database } from '../nucleo/supabase.types';
+import { errorSinEfecto, traducirError } from '../nucleo/errores';
+import { exito, fallo, type Resultado } from '../nucleo/resultado';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Único punto de acceso a la base para las consolas.
+//
+// Reglas (docs/PLAN_CONSOLAS.md §3.4):
+//   - Usa el cliente de SupabaseService, con la sesión del usuario. RLS y los
+//     triggers son la autorización. Nada de service role, llave secreta ni
+//     backend para datos de consola.
+//   - Solo las tablas y funciones de las listas de abajo. Nombrar otra no compila.
+//   - No hay delete ni upsert: el tipo que regresa `tabla()` no los tiene.
+//   - Toda escritura pide la fila de vuelta; 0 filas es un error "sin efecto".
+//
+// Las listas crecen con cada fase, cuando la pantalla que las usa existe.
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** Tablas de consola que se leen y escriben (sin borrar). */
+export type TablaConsola = 'consola_usuarios';
+
+/** Funciones de la base que la app puede llamar. */
+export type FuncionConsola = 'consolas_semana_actual';
+
+type Esquema = Database['public'];
+
+/** El query builder sin `delete` ni `upsert`. */
+export type SinBorrar<Q> = Omit<Q, 'delete' | 'upsert'>;
+
+function sinBorrar<Q extends object>(consulta: Q): SinBorrar<Q> {
+  return consulta;
+}
+
+@Injectable({ providedIn: 'root' })
+export class ClienteConsolaService {
+  private readonly db = inject(SupabaseService).db as unknown as SupabaseClient<Database>;
+
+  /** Consulta sobre una tabla de consola: select, insert y update. */
+  tabla<T extends TablaConsola>(nombre: T) {
+    return sinBorrar(this.db.from(nombre));
+  }
+
+  /** Llamada a una función de la lista blanca. */
+  funcion<F extends FuncionConsola>(nombre: F, args?: Esquema['Functions'][F]['Args']) {
+    return this.db.rpc(nombre, args);
+  }
+}
+
+// ─── Helpers de respuesta ──────────────────────────────────────────────────
+
+interface RespuestaBase {
+  data: unknown;
+  error: unknown;
+}
+
+/** El tipo de `data` cuando la respuesta no trae error. */
+export type DatosDe<R> = Extract<R, { error: null }> extends { data: infer D } ? D : never;
+
+async function resolver<R extends RespuestaBase>(consulta: PromiseLike<R>): Promise<Resultado<DatosDe<R>>> {
+  try {
+    const respuesta = await consulta;
+    if (respuesta.error) return fallo(traducirError(respuesta.error));
+    return exito(respuesta.data as DatosDe<R>);
+  } catch (e) {
+    return fallo(traducirError(e));
+  }
+}
+
+/** Lectura: traduce el error y regresa los datos tal cual. */
+export function leer<R extends RespuestaBase>(consulta: PromiseLike<R>): Promise<Resultado<DatosDe<R>>> {
+  return resolver(consulta);
+}
+
+/**
+ * Escritura de una fila. La consulta debe terminar en
+ * `.select(COLUMNAS).maybeSingle()` (o `.single()`): si la base no regresa la
+ * fila, RLS la filtró sin avisar y se reporta "sin efecto".
+ */
+export async function escribirUna<R extends RespuestaBase>(
+  consulta: PromiseLike<R>,
+): Promise<Resultado<NonNullable<DatosDe<R>>>> {
+  const r = await resolver(consulta);
+  if (!r.ok) return r;
+  if (r.datos === null || r.datos === undefined) return fallo(errorSinEfecto());
+  return exito(r.datos as NonNullable<DatosDe<R>>);
+}
+
+/**
+ * Escritura de varias filas en una sola petición (una sola transacción).
+ * Si regresan menos filas de las esperadas, se reporta "sin efecto".
+ */
+export async function escribirVarias<R extends RespuestaBase>(
+  consulta: PromiseLike<R>,
+  esperadas: number,
+): Promise<Resultado<DatosDe<R>>> {
+  const r = await resolver(consulta);
+  if (!r.ok) return r;
+  if (!Array.isArray(r.datos) || r.datos.length !== esperadas) return fallo(errorSinEfecto());
+  return r;
+}
