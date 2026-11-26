@@ -20,7 +20,7 @@ import { exito, fallo, type Resultado } from '../nucleo/resultado';
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** Tablas de consola que la app escribe (insert y update; nunca delete). */
-export type TablaConsola = 'rutina_instancias' | 'actividades';
+export type TablaConsola = 'rutina_instancias' | 'actividades' | 'responsables';
 
 /**
  * Tablas que la app solo lee: catálogos del estándar, el directorio (en v1 las

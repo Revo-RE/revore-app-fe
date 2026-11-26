@@ -21,9 +21,15 @@
           <li>
             <strong>{{ a.titulo }}</strong>
             <span>
-              {{ etiquetaRol(a.responsable_rol) }}
+              {{ a.responsable?.nombre ?? etiquetaRol(a.responsable_rol) }}
+              @if (a.responsable) {
+                ({{ etiquetaRol(a.responsable_rol) }})
+              }
               @if (a.vence) {
                 · vence {{ etiquetaDia(a.vence) }}
+              }
+              @if (a.proyecto_nombre) {
+                · {{ a.proyecto_nombre }}
               }
               · {{ a.metrica_exito }}
             </span>
@@ -36,62 +42,37 @@
 
     @if (editable()) {
       @if (formDerivadaAbierto()) {
-        <div class="panel__form">
-          <label class="c-campo">
-            <span>Acción concreta</span>
-            @if (esPrueba()) {
-              <small class="panel__ayuda">Se guarda con el prefijo {{ prefijoPrueba }}.</small>
-            }
-            <input #campoTitulo class="c-input" type="text" maxlength="200" [(ngModel)]="titulo" />
-          </label>
-          <div class="panel__fila">
-            <label class="c-campo">
-              <span>Responsable</span>
-              <select class="c-input" [(ngModel)]="responsableRol">
-                <option value="" disabled>Elige un rol</option>
-                @for (r of roles; track r.valor) {
-                  <option [value]="r.valor">{{ r.etiqueta }}</option>
-                }
-              </select>
-            </label>
-            <label class="c-campo">
-              <span>Vence</span>
-              <input class="c-input" type="date" [(ngModel)]="vence" />
-            </label>
-          </div>
-          <label class="c-campo">
-            <span>Métrica de éxito</span>
-            <input class="c-input" type="text" maxlength="200" [(ngModel)]="metricaExito" />
-          </label>
-          <div class="panel__acciones">
-            <button type="button" class="c-boton" [disabled]="guardandoDerivada()" (click)="crearDerivada()">
-              {{ guardandoDerivada() ? 'Guardando…' : 'Guardar actividad' }}
-            </button>
-            <button type="button" class="c-boton c-boton--secundario" (click)="cerrarFormDerivada()">Cancelar</button>
-          </div>
-        </div>
+        <app-form-actividad
+          [proyectos]="proyectos()"
+          [proyectoFijo]="proyectoFijo()"
+          [clienteFiltro]="instancia().cliente_nombre"
+          [esPrueba]="esPrueba()"
+          [guardando]="guardandoDerivada()"
+          [error]="errorDerivada()"
+          (enviar)="crearDerivada($event)"
+          (cancelar)="cerrarFormDerivada()"
+        />
       } @else {
-        <button type="button" class="c-boton c-boton--secundario" (click)="abrirFormDerivada()">
+        <button type="button" class="c-boton c-boton--secundario" (click)="formDerivadaAbierto.set(true)">
           Agregar actividad derivada
         </button>
-      }
-      @if (errorDerivada(); as e) {
-        <app-aviso-error [error]="e" />
       }
     }
   </div>
 
   <!-- Cierre -->
   <div class="panel__col">
+    @if (esDiaria()) {
+      <p class="panel__ayuda">
+        Las casillas se marcan día por día en la tabla y se pueden cambiar hasta que se selle la semana. Ciérrala
+        como cualquier instancia: con evidencia y actividad derivada, o con «sin hallazgos». Si se sella pendiente,
+        cuenta como no hecha.
+      </p>
+    }
+
     @switch (estatus()) {
       @case ('hecha') {
         <h3 class="c-label">Cerrada como hecha</h3>
-        @if (esDiaria()) {
-          <p class="panel__ayuda">
-            La base la marca hecha al registrar las casillas. Las casillas se pueden cambiar en la tabla hasta que se
-            selle la semana.
-          </p>
-        }
         @if (instancia().sin_hallazgos) {
           <p class="panel__texto"><strong>Sin hallazgos.</strong> {{ instancia().justificacion }}</p>
         }
@@ -100,6 +81,16 @@
             <a class="c-liga" [href]="url" target="_blank" rel="noopener noreferrer">Abrir evidencia</a>
           </p>
         }
+        @if (reabrible()) {
+          <button
+            type="button"
+            class="c-boton c-boton--secundario"
+            [disabled]="guardandoCierre()"
+            (click)="confirmandoReabrir.set(true)"
+          >
+            {{ guardandoCierre() ? 'Reabriendo…' : 'Reabrir' }}
+          </button>
+        }
       }
       @case ('saltada') {
         <h3 class="c-label">Saltada</h3>
@@ -107,12 +98,6 @@
       }
       @default {
         @if (editable()) {
-          @if (esDiaria()) {
-            <p class="panel__ayuda">
-              Se marca hecha sola al registrar la primera casilla en la tabla. Aquí solo hace falta para saltarla o
-              cerrarla sin hallazgos.
-            </p>
-          }
           <h3 class="c-label">Marcar hecha</h3>
           <div class="panel__modos" role="radiogroup" aria-label="Cómo se cierra">
             <label>
@@ -171,3 +156,13 @@
     }
   </div>
 </div>
+
+@if (confirmandoReabrir()) {
+  <app-confirmacion
+    titulo="¿Reabrir esta instancia?"
+    mensaje="Vuelve a Pendiente. La evidencia, la justificación y las actividades derivadas se conservan; para cerrarla otra vez se vuelve a pedir el candado."
+    textoConfirmar="Sí, reabrir"
+    (confirmar)="reabrir()"
+    (cancelar)="confirmandoReabrir.set(false)"
+  />
+}

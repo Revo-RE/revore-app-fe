@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ClienteConsolaService, escribirUna, leer } from './cliente-consola.service';
 import type { Cambios, Fila } from '../nucleo/tipos';
-import type { Resultado } from '../nucleo/resultado';
+import { exito, type Resultado } from '../nucleo/resultado';
 
 // Rutina: `rutina_instancias` (la genera la base cada lunes) y su catálogo.
 // La app solo actualiza instancias: hecha, saltada y casillas de la rutina diaria.
@@ -37,6 +37,13 @@ export type CatalogoRutina = Pick<
   Fila<'rutina_catalogo'>,
   'id' | 'clave' | 'nombre' | 'cadencia' | 'unidad' | 'dia_sugerido' | 'requiere_evidencia' | 'orden' | 'notas'
 >;
+
+/** Un proyecto que lleva el CSA, tal como aparece en su rutina (nombres de la lista madre). */
+export interface ProyectoDelCsa {
+  proyectoId: string;
+  proyectoNombre: string;
+  clienteNombre: string | null;
+}
 
 /** Cómo se cierra una instancia como hecha. */
 export interface CierreHecha {
@@ -79,6 +86,44 @@ export class RutinaRepo {
     if (cierre.evidenciaUrl) cambios.evidencia_url = cierre.evidenciaUrl;
     if (cierre.sinHallazgos) cambios.justificacion = cierre.justificacion ?? null;
     return this.actualizar(id, cambios);
+  }
+
+  /**
+   * Hecha → pendiente. La base solo lo permite en la semana en curso y limpia
+   * `hecha_en` sola. La evidencia y la justificación se conservan.
+   */
+  reabrir(id: string): Promise<Resultado<InstanciaRutina>> {
+    return this.actualizar(id, { estatus: 'pendiente' });
+  }
+
+  /**
+   * Los proyectos del CSA según sus filas de rutina de esa semana, sin repetir.
+   * Es la única fuente de proyectos para las actividades: nunca texto libre.
+   */
+  async proyectosDeSemana(semana: string, csaNombre: string): Promise<Resultado<ProyectoDelCsa[]>> {
+    const r = await leer(
+      this.cliente
+        .lectura('rutina_instancias')
+        .select('proyecto_id, proyecto_nombre, cliente_nombre')
+        .eq('semana', semana)
+        .eq('csa_nombre', csaNombre)
+        .not('proyecto_id', 'is', null),
+    );
+    if (!r.ok) return r;
+    const porId = new Map<string, ProyectoDelCsa>();
+    for (const f of r.datos) {
+      if (!f.proyecto_id || !f.proyecto_nombre || porId.has(f.proyecto_id)) continue;
+      porId.set(f.proyecto_id, {
+        proyectoId: f.proyecto_id,
+        proyectoNombre: f.proyecto_nombre,
+        clienteNombre: f.cliente_nombre,
+      });
+    }
+    const lista = [...porId.values()].sort(
+      (a, b) =>
+        (a.clienteNombre ?? '').localeCompare(b.clienteNombre ?? '') || a.proyectoNombre.localeCompare(b.proyectoNombre),
+    );
+    return exito(lista);
   }
 
   saltar(id: string, motivo: string): Promise<Resultado<InstanciaRutina>> {

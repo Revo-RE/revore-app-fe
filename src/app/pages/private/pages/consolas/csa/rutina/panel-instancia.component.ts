@@ -10,21 +10,18 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RutinaRepo, type InstanciaRutina } from '../../datos/rutina.repo';
-import { ActividadesRepo, type ActividadDerivada } from '../../datos/actividades.repo';
+import { RutinaRepo, type InstanciaRutina, type ProyectoDelCsa } from '../../datos/rutina.repo';
+import { ActividadesRepo, type Actividad } from '../../datos/actividades.repo';
 import type { CampoError, ErrorConsola } from '../../nucleo/errores';
 import { etiquetaDia, etiquetaMomento } from '../../nucleo/semana';
-import { PREFIJO_PRUEBA } from '../../nucleo/tipos';
 import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.component';
+import { ConfirmacionComponent } from '../../compartido/confirmacion/confirmacion.component';
 import {
-  ROLES_RESPONSABLE,
-  estatusDe,
-  tituloFinal,
-  validarDerivada,
-  validarHecha,
-  validarSalto,
-  type FilaRutina,
-} from './rutina.logica';
+  FormActividadComponent,
+  type DatosActividad,
+} from '../../compartido/form-actividad/form-actividad.component';
+import { etiquetaRol } from '../../compartido/form-actividad/actividad.logica';
+import { estatusDe, validarHecha, validarSalto, type FilaRutina } from './rutina.logica';
 
 /** Errores tras los que conviene recargar la rutina: la fila cambió o ya no se puede tocar. */
 const RECARGAR_TRAS: ReadonlySet<ErrorConsola['tipo']> = new Set(['sellado', 'sin_efecto', 'duplicado']);
@@ -35,12 +32,12 @@ function errorDeFormulario(mensaje: string, campo?: CampoError): ErrorConsola {
 
 /**
  * Detalle de una instancia de la rutina: qué es, sus actividades derivadas y,
- * si se puede escribir, los formularios para marcarla hecha o saltarla.
- * Nada es optimista: se pinta la fila que regresa la base.
+ * si se puede escribir, los formularios para marcarla hecha, saltarla o
+ * reabrirla. Nada es optimista: se pinta la fila que regresa la base.
  */
 @Component({
   selector: 'app-panel-instancia',
-  imports: [FormsModule, AvisoErrorComponent],
+  imports: [FormsModule, AvisoErrorComponent, ConfirmacionComponent, FormActividadComponent],
   templateUrl: './panel-instancia.component.html',
   styleUrl: './panel-instancia.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,12 +48,16 @@ export class PanelInstanciaComponent {
 
   readonly fila = input.required<FilaRutina>();
   readonly editable = input(false);
+  /** Hecha, del CSA dueño y en la semana en curso. */
+  readonly reabrible = input(false);
+  /** Proyectos del CSA para la actividad derivada (vacío para el CSA de prueba). */
+  readonly proyectos = input<ProyectoDelCsa[]>([]);
   readonly esPrueba = input(false);
   /** Va a `actividades.creado_por`, ej. 'csa:PRUEBA'. */
   readonly creadoPor = input.required<string>();
 
   readonly cambio = output<InstanciaRutina>();
-  readonly nuevaDerivada = output<ActividadDerivada>();
+  readonly nuevaDerivada = output<Actividad>();
   readonly recargar = output<void>();
 
   protected readonly instancia = computed(() => this.fila().instancia);
@@ -68,24 +69,25 @@ export class PanelInstanciaComponent {
     const iso = this.instancia().hecha_en;
     return iso ? etiquetaMomento(iso) : '';
   });
+  /** Una instancia de proyecto hereda su proyecto; no se elige otro. */
+  protected readonly proyectoFijo = computed(() => {
+    const i = this.instancia();
+    return i.proyecto_nombre ? { proyecto: i.proyecto_nombre, cliente: i.cliente_nombre } : null;
+  });
 
-  protected readonly roles = ROLES_RESPONSABLE;
-  protected readonly prefijoPrueba = PREFIJO_PRUEBA;
   protected readonly etiquetaDia = etiquetaDia;
+  protected readonly etiquetaRol = etiquetaRol;
 
-  // Cierre (hecha / saltada).
+  // Cierre (hecha / saltada / reabrir).
   protected modo: 'evidencia' | 'sin_hallazgos' = 'evidencia';
   protected evidenciaUrl = '';
   protected justificacion = '';
   protected motivoSalto = '';
   protected readonly guardandoCierre = signal(false);
   protected readonly errorCierre = signal<ErrorConsola | null>(null);
+  protected readonly confirmandoReabrir = signal(false);
 
   // Actividad derivada.
-  protected titulo = '';
-  protected metricaExito = '';
-  protected responsableRol = '';
-  protected vence = '';
   protected readonly formDerivadaAbierto = signal(false);
   protected readonly guardandoDerivada = signal(false);
   protected readonly errorDerivada = signal<ErrorConsola | null>(null);
@@ -93,11 +95,6 @@ export class PanelInstanciaComponent {
   private readonly campoUrl = viewChild<ElementRef<HTMLInputElement>>('campoUrl');
   private readonly campoJustificacion = viewChild<ElementRef<HTMLTextAreaElement>>('campoJustificacion');
   private readonly campoMotivo = viewChild<ElementRef<HTMLTextAreaElement>>('campoMotivo');
-  private readonly campoTitulo = viewChild<ElementRef<HTMLInputElement>>('campoTitulo');
-
-  protected etiquetaRol(valor: string | null): string {
-    return this.roles.find(r => r.valor === valor)?.etiqueta ?? 'Sin responsable';
-  }
 
   // ─── Cierre ─────────────────────────────────────────────────────────────
 
@@ -139,11 +136,28 @@ export class PanelInstanciaComponent {
     else this.mostrarErrorCierre(r.error);
   }
 
+  protected async reabrir(): Promise<void> {
+    this.confirmandoReabrir.set(false);
+    this.guardandoCierre.set(true);
+    this.errorCierre.set(null);
+    const r = await this.rutina.reabrir(this.instancia().id);
+    this.guardandoCierre.set(false);
+    if (!r.ok) {
+      this.mostrarErrorCierre(r.error);
+      return;
+    }
+    // La base conserva la evidencia y la justificación: el formulario arranca con ellas.
+    this.modo = r.datos.sin_hallazgos ? 'sin_hallazgos' : 'evidencia';
+    this.evidenciaUrl = r.datos.evidencia_url ?? '';
+    this.justificacion = r.datos.justificacion ?? '';
+    this.cambio.emit(r.datos);
+  }
+
   private mostrarErrorCierre(error: ErrorConsola): void {
     this.errorCierre.set(error);
     switch (error.campo) {
       case 'actividad':
-        this.abrirFormDerivada();
+        this.formDerivadaAbierto.set(true);
         break;
       case 'evidencia':
         this.enfocar(() => this.campoUrl());
@@ -160,36 +174,25 @@ export class PanelInstanciaComponent {
 
   // ─── Actividad derivada ─────────────────────────────────────────────────
 
-  protected abrirFormDerivada(): void {
-    this.formDerivadaAbierto.set(true);
-    this.enfocar(() => this.campoTitulo());
-  }
-
-  protected cerrarFormDerivada(): void {
-    this.formDerivadaAbierto.set(false);
-    this.errorDerivada.set(null);
-  }
-
-  protected async crearDerivada(): Promise<void> {
-    const datos = {
-      titulo: this.titulo,
-      metricaExito: this.metricaExito,
-      responsableRol: this.responsableRol,
-      vence: this.vence,
-    };
-    const invalido = validarDerivada(datos);
-    if (invalido) {
-      this.errorDerivada.set(errorDeFormulario(invalido));
-      return;
-    }
+  protected async crearDerivada(datos: DatosActividad): Promise<void> {
+    const i = this.instancia();
     this.guardandoDerivada.set(true);
     this.errorDerivada.set(null);
-    const r = await this.actividades.crearDerivada(
-      this.instancia(),
+    const r = await this.actividades.crear(
       {
-        ...datos,
-        titulo: tituloFinal(datos.titulo, this.esPrueba()),
-        metricaExito: datos.metricaExito.trim(),
+        titulo: datos.titulo,
+        metricaExito: datos.metricaExito,
+        responsableRol: datos.responsableRol,
+        responsableId: datos.responsableId,
+        vence: datos.vence,
+        detalle: null,
+        origen: 'rutina',
+        instanciaId: i.id,
+        csaNombre: i.csa_nombre,
+        // La instancia manda; el proyecto elegido solo aplica a filas sin proyecto.
+        proyectoId: i.proyecto_id ?? datos.proyecto?.proyectoId ?? null,
+        proyectoNombre: i.proyecto_nombre ?? datos.proyecto?.proyectoNombre ?? null,
+        clienteNombre: i.cliente_nombre ?? datos.proyecto?.clienteNombre ?? null,
       },
       this.creadoPor(),
     );
@@ -199,16 +202,15 @@ export class PanelInstanciaComponent {
       return;
     }
     this.nuevaDerivada.emit(r.datos);
-    this.titulo = '';
-    this.metricaExito = '';
-    this.responsableRol = '';
-    this.vence = '';
     this.formDerivadaAbierto.set(false);
     // Si el candado había frenado el cierre, ese aviso ya no aplica.
     if (this.errorCierre()?.campo === 'actividad') this.errorCierre.set(null);
   }
 
-  // ─── Utilidades ─────────────────────────────────────────────────────────
+  protected cerrarFormDerivada(): void {
+    this.formDerivadaAbierto.set(false);
+    this.errorDerivada.set(null);
+  }
 
   /** Enfoca después de pintar (el campo puede aparecer en este mismo ciclo). */
   private enfocar(obtener: () => ElementRef<HTMLElement> | undefined): void {

@@ -36,24 +36,6 @@
     }
   }
 
-  &__form {
-    border: 1px solid var(--c-borde);
-    border-radius: 8px;
-    padding: 14px;
-    margin-bottom: 12px;
-  }
-
-  &__fila {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-
-  &__acciones {
-    display: flex;
-    gap: 10px;
-  }
-
   &__modos {
     display: flex;
     gap: 18px;

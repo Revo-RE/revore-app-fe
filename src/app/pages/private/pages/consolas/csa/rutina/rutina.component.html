@@ -43,29 +43,7 @@
     }
   </header>
 
-  @if (esDirector()) {
-    <div class="rutina__director">
-      <label class="c-campo">
-        <span>CSA</span>
-        <select class="c-input" [value]="csa() ?? ''" (change)="elegirCsa($any($event.target).value)">
-          @for (n of csasEnLista(); track n) {
-            <option [value]="n" [selected]="n === csa()">{{ n }}</option>
-          }
-        </select>
-      </label>
-      <label class="rutina__check">
-        <input
-          type="checkbox"
-          [checked]="incluirPrueba() || csa() === 'PRUEBA'"
-          (change)="alternarPrueba($any($event.target).checked)"
-        />
-        Incluir el CSA de prueba
-      </label>
-    </div>
-    @if (errorCsas(); as e) {
-      <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="cargarCsas()" />
-    }
-  }
+  <app-selector-csa />
 
   @if (errorSemana(); as e) {
     <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="recargar()" />
@@ -215,6 +193,8 @@
                 <app-panel-instancia
                   [fila]="f"
                   [editable]="!soloLectura()"
+                  [reabrible]="reabrible(f)"
+                  [proyectos]="proyectos()"
                   [esPrueba]="esPrueba()"
                   [creadoPor]="creadoPor()"
                   (cambio)="reemplazar($event)"

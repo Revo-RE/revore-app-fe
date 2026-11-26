@@ -1,19 +1,16 @@
-import type { ActividadDerivada } from '../../datos/actividades.repo';
+import type { Actividad } from '../../datos/actividades.repo';
 import type { CatalogoRutina, InstanciaRutina } from '../../datos/rutina.repo';
 import type { PerfilConsola } from '../../nucleo/tipos';
 import {
   armarFilas,
   casillasBloqueadas,
-  csasVisibles,
   diasMarcados,
-  esUrlValida,
   leerDias,
   letraDeHoy,
   motivoSoloLectura,
+  puedeReabrir,
   resumir,
-  tituloFinal,
   unidadDe,
-  validarDerivada,
   validarHecha,
   validarSalto,
 } from './rutina.logica';
@@ -104,7 +101,7 @@ describe('consolas · rutina (lógica)', () => {
   });
 
   it('cruza el catálogo y las actividades derivadas por instancia', () => {
-    const derivada = { id: 'a1', instancia_id: 'i' } as ActividadDerivada;
+    const derivada = { id: 'a1', instancia_id: 'i' } as Actividad;
     const [fila] = armarFilas([instancia({})], [catalogo('c', 1)], [derivada]);
     expect(fila.catalogo?.id).toBe('c');
     expect(fila.derivadas).toEqual([derivada]);
@@ -153,18 +150,25 @@ describe('consolas · rutina (lógica)', () => {
     });
   });
 
-  it('el director no ve al CSA de prueba salvo que lo pida', () => {
-    expect(csasVisibles(['Gina', 'PRUEBA'], false)).toEqual(['Gina']);
-    expect(csasVisibles(['Gina', 'PRUEBA'], true)).toEqual(['Gina', 'PRUEBA']);
+  describe('reabrir', () => {
+    it('solo una hecha, del dueño, en la semana en curso', () => {
+      expect(puedeReabrir('hecha', true, '2026-S48', '2026-S48')).toBeTrue();
+    });
+
+    it('no en semanas futuras ni pasadas', () => {
+      expect(puedeReabrir('hecha', true, '2026-S49', '2026-S48')).toBeFalse();
+      expect(puedeReabrir('hecha', true, '2026-S47', '2026-S48')).toBeFalse();
+    });
+
+    it('no si no es hecha, o no es del dueño, o no hay semana en curso', () => {
+      expect(puedeReabrir('saltada', true, '2026-S48', '2026-S48')).toBeFalse();
+      expect(puedeReabrir('pendiente', true, '2026-S48', '2026-S48')).toBeFalse();
+      expect(puedeReabrir('hecha', false, '2026-S48', '2026-S48')).toBeFalse();
+      expect(puedeReabrir('hecha', true, '2026-S48', null)).toBeFalse();
+    });
   });
 
   describe('formularios', () => {
-    it('solo acepta ligas https', () => {
-      expect(esUrlValida('https://drive.google.com/x')).toBeTrue();
-      expect(esUrlValida('http://x.com')).toBeFalse();
-      expect(esUrlValida('drive.google.com/x')).toBeFalse();
-    });
-
     it('hecha con evidencia pide la liga', () => {
       expect(validarHecha({ modo: 'evidencia', evidenciaUrl: '', justificacion: '' })).toContain('liga');
       expect(validarHecha({ modo: 'evidencia', evidenciaUrl: 'x', justificacion: '' })).toContain('https://');
@@ -180,21 +184,6 @@ describe('consolas · rutina (lógica)', () => {
     it('saltar pide motivo', () => {
       expect(validarSalto(' ')).not.toBeNull();
       expect(validarSalto('La agencia canceló')).toBeNull();
-    });
-
-    it('la actividad derivada pide los cuatro elementos', () => {
-      const completa = { titulo: 'Llamar a 50 leads', metricaExito: '50 llamadas', responsableRol: 'asesor', vence: '2026-11-27' };
-      expect(validarDerivada(completa)).toBeNull();
-      expect(validarDerivada({ ...completa, titulo: '' })).not.toBeNull();
-      expect(validarDerivada({ ...completa, responsableRol: '' })).not.toBeNull();
-      expect(validarDerivada({ ...completa, vence: '' })).not.toBeNull();
-      expect(validarDerivada({ ...completa, metricaExito: '' })).not.toBeNull();
-    });
-
-    it('el título de prueba siempre lleva [PRUEBA], sin duplicarlo', () => {
-      expect(tituloFinal('Llamar', true)).toBe('[PRUEBA] Llamar');
-      expect(tituloFinal('[PRUEBA] Llamar', true)).toBe('[PRUEBA] Llamar');
-      expect(tituloFinal(' Llamar ', false)).toBe('Llamar');
     });
   });
 });

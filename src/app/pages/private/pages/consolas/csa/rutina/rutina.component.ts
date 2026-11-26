@@ -1,13 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
 import { SesionConsolaService } from '../../nucleo/sesion-consola.service';
-import { RutinaRepo, type CatalogoRutina, type InstanciaRutina } from '../../datos/rutina.repo';
-import { ActividadesRepo, type ActividadDerivada } from '../../datos/actividades.repo';
+import { RutinaRepo, type CatalogoRutina, type InstanciaRutina, type ProyectoDelCsa } from '../../datos/rutina.repo';
+import { ActividadesRepo, type Actividad } from '../../datos/actividades.repo';
 import { EscalamientosRepo, type EscalamientoVivo } from '../../datos/escalamientos.repo';
-import { UsuariosRepo } from '../../datos/usuarios.repo';
 import type { ErrorConsola } from '../../nucleo/errores';
 import { CSA_PRUEBA } from '../../nucleo/tipos';
+import { VistaCsaService } from '../../compartido/vista-csa.service';
+import { SelectorCsaComponent } from '../../compartido/selector-csa/selector-csa.component';
 import {
   compararSemanas,
   esSemanaValida,
@@ -23,12 +22,12 @@ import {
   LETRAS_DIA,
   armarFilas,
   casillasBloqueadas,
-  csasVisibles,
   diasMarcados,
   estatusDe,
   leerDias,
   letraDeHoy,
   motivoSoloLectura,
+  puedeReabrir,
   resumir,
   unidadDe,
   type FilaRutina,
@@ -45,7 +44,8 @@ const NOMBRE_DIA: Record<LetraDia, string> = { L: 'lunes', M: 'martes', X: 'mié
  */
 @Component({
   selector: 'app-rutina',
-  imports: [AvisoErrorComponent, PanelInstanciaComponent],
+  imports: [AvisoErrorComponent, PanelInstanciaComponent, SelectorCsaComponent],
+  providers: [VistaCsaService],
   templateUrl: './rutina.component.html',
   styleUrl: './rutina.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,12 +55,10 @@ export class RutinaComponent {
   private readonly rutina = inject(RutinaRepo);
   private readonly actividades = inject(ActividadesRepo);
   private readonly escalamientosRepo = inject(EscalamientosRepo);
-  private readonly usuarios = inject(UsuariosRepo);
-  private readonly router = inject(Router);
-  private readonly parametros = toSignal(inject(ActivatedRoute).queryParamMap);
+  private readonly vista = inject(VistaCsaService);
+  private readonly parametros = this.vista.parametros;
 
   protected readonly perfil = this.sesion.perfil;
-  protected readonly esDirector = this.sesion.esDirector;
   protected readonly esPrueba = this.sesion.esPrueba;
   protected readonly semanaActual = this.sesion.semanaActual;
   protected readonly errorSemana = this.sesion.errorSemana;
@@ -87,24 +85,15 @@ export class RutinaComponent {
 
   // ─── CSA ────────────────────────────────────────────────────────────────
 
-  private readonly csasTodos = signal<string[]>([]);
-  protected readonly errorCsas = signal<ErrorConsola | null>(null);
-  protected readonly incluirPrueba = signal(false);
-  private readonly csaPedido = computed(() => this.parametros()?.get('csa') ?? null);
-  protected readonly csasEnLista = computed(() =>
-    csasVisibles(this.csasTodos(), this.incluirPrueba() || this.csaPedido() === CSA_PRUEBA),
-  );
-
   /** El CSA cuya rutina se ve: el propio para un CSA; el elegido para el director. */
-  protected readonly csa = computed(() => {
-    const perfil = this.perfil();
-    if (!perfil) return null;
-    if (perfil.rol === 'csa') return perfil.csa_nombre;
-    const pedido = this.csaPedido();
-    if (pedido && this.csasTodos().includes(pedido)) return pedido;
-    return this.csasEnLista()[0] ?? null;
-  });
+  protected readonly csa = this.vista.csa;
   protected readonly sinCsaNombre = computed(() => this.perfil()?.rol === 'csa' && !this.perfil()?.csa_nombre);
+
+  /**
+   * Proyectos que se ofrecen al crear una actividad derivada: los del CSA en su
+   * rutina de la semana en curso. El CSA de prueba no tiene (nunca toca proyectos reales).
+   */
+  protected readonly proyectos = signal<ProyectoDelCsa[]>([]);
 
   // ─── Datos ──────────────────────────────────────────────────────────────
 
@@ -140,7 +129,20 @@ export class RutinaComponent {
         else this.filas.set([]);
       });
     });
-    if (this.esDirector()) void this.cargarCsas();
+    effect(() => {
+      const semanaActual = this.semanaActual();
+      const csa = this.csa();
+      const dueno = this.vista.esDueno();
+      untracked(() => void this.cargarProyectos(semanaActual, csa, dueno));
+    });
+  }
+
+  private async cargarProyectos(semanaActual: string | null, csa: string | null, dueno: boolean): Promise<void> {
+    this.proyectos.set([]);
+    if (!semanaActual || !csa || !dueno || csa === CSA_PRUEBA) return;
+    const r = await this.rutina.proyectosDeSemana(semanaActual, csa);
+    // Si falla, el selector queda en "Ninguno": la actividad se puede crear sin proyecto.
+    if (r.ok) this.proyectos.set(r.datos);
   }
 
   // ─── Carga ──────────────────────────────────────────────────────────────
@@ -182,13 +184,6 @@ export class RutinaComponent {
     this.cargando.set(false);
   }
 
-  protected async cargarCsas(): Promise<void> {
-    this.errorCsas.set(null);
-    const r = await this.usuarios.csasActivos();
-    if (r.ok) this.csasTodos.set(r.datos);
-    else this.errorCsas.set(r.error);
-  }
-
   /** Recarga la semana en curso (por si cambió) y la rutina. */
   protected async recargar(): Promise<void> {
     await this.sesion.cargarSemanaActual();
@@ -209,17 +204,8 @@ export class RutinaComponent {
     this.navegar({ semana: null });
   }
 
-  protected elegirCsa(csa: string): void {
-    this.navegar({ csa: csa || null });
-  }
-
-  protected alternarPrueba(incluir: boolean): void {
-    this.incluirPrueba.set(incluir);
-    if (!incluir && this.csa() === CSA_PRUEBA) this.navegar({ csa: null });
-  }
-
   private navegar(queryParams: Record<string, string | null>): void {
-    void this.router.navigate([], { queryParams, queryParamsHandling: 'merge' });
+    this.vista.navegar(queryParams);
   }
 
   // ─── Filas ──────────────────────────────────────────────────────────────
@@ -232,7 +218,11 @@ export class RutinaComponent {
     this.filas.update(filas => filas.map(f => (f.instancia.id === instancia.id ? { ...f, instancia } : f)));
   }
 
-  protected agregarDerivada(actividad: ActividadDerivada): void {
+  protected reabrible(fila: FilaRutina): boolean {
+    return puedeReabrir(estatusDe(fila.instancia), this.vista.esDueno(), this.semana(), this.semanaActual());
+  }
+
+  protected agregarDerivada(actividad: Actividad): void {
     this.filas.update(filas =>
       filas.map(f => (f.instancia.id === actividad.instancia_id ? { ...f, derivadas: [...f.derivadas, actividad] } : f)),
     );

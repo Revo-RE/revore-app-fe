@@ -53,24 +53,6 @@
     color: var(--c-acero);
   }
 
-  &__director {
-    display: flex;
-    align-items: flex-end;
-    gap: 20px;
-    margin-bottom: 12px;
-
-    .c-campo { min-width: 220px; margin: 0; }
-  }
-
-  &__check {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    padding-bottom: 8px;
-    cursor: pointer;
-  }
-
   &__tabla {
     margin-top: 8px;
 

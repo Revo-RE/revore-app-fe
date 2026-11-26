@@ -1,8 +1,10 @@
 // Lógica pura de la pantalla de rutina: sin Angular ni Supabase, para probarla aparte.
-import type { ActividadDerivada } from '../../datos/actividades.repo';
+import type { Actividad } from '../../datos/actividades.repo';
 import type { CatalogoRutina, InstanciaRutina } from '../../datos/rutina.repo';
-import { CSA_PRUEBA, PREFIJO_PRUEBA, type PerfilConsola } from '../../nucleo/tipos';
+import type { PerfilConsola } from '../../nucleo/tipos';
 import { compararSemanas, rangoDe } from '../../nucleo/semana';
+import { esDueno } from '../../nucleo/csa';
+import { esUrlValida } from '../../nucleo/formularios';
 
 // ─── Casillas de la rutina diaria ──────────────────────────────────────────
 
@@ -21,9 +23,10 @@ export function diasMarcados(dias: DiasRutina): number {
 }
 
 /**
- * Rutina diaria (decisión 26 nov): la base la marca hecha en cuanto se registra
- * una casilla, y las casillas siguen editables hasta que se selle la semana.
- * Solo una instancia saltada deja las casillas fijas.
+ * Rutina diaria: las casillas se marcan día por día y el CSA la cierra como
+ * cualquier otra instancia (con el candado). Las casillas siguen editables,
+ * pendiente o hecha, hasta que se selle la semana; solo una saltada las fija.
+ * Si queda pendiente al sellarse, cuenta como no hecha.
  */
 export function casillasBloqueadas(estatus: EstatusInstancia): boolean {
   return estatus === 'saltada';
@@ -47,7 +50,7 @@ export function estatusDe(instancia: InstanciaRutina): EstatusInstancia {
 export interface FilaRutina {
   instancia: InstanciaRutina;
   catalogo: CatalogoRutina | undefined;
-  derivadas: ActividadDerivada[];
+  derivadas: Actividad[];
 }
 
 /** 0 = cartera, 1 = cliente, 2 = proyecto. */
@@ -70,10 +73,10 @@ export function unidadDe(instancia: InstanciaRutina): { titulo: string; sub: str
 export function armarFilas(
   instancias: InstanciaRutina[],
   catalogo: CatalogoRutina[],
-  derivadas: ActividadDerivada[],
+  derivadas: Actividad[],
 ): FilaRutina[] {
   const porId = new Map(catalogo.map(c => [c.id, c]));
-  const porInstancia = new Map<string, ActividadDerivada[]>();
+  const porInstancia = new Map<string, Actividad[]>();
   for (const a of derivadas) {
     if (!a.instancia_id) continue;
     porInstancia.set(a.instancia_id, [...(porInstancia.get(a.instancia_id) ?? []), a]);
@@ -143,26 +146,23 @@ export function motivoSoloLectura(
   semana: string | null,
   semanaActual: string | null,
 ): MotivoSoloLectura {
-  if (!perfil || perfil.rol !== 'csa' || !csaNombre || perfil.csa_nombre !== csaNombre) return 'otro_csa';
+  if (!esDueno(perfil, csaNombre)) return 'otro_csa';
   if (!semana || !semanaActual) return 'sin_semana';
   if (compararSemanas(semana, semanaActual) < 0) return 'semana_sellada';
   return null;
 }
 
-/** Los CSAs que ve el director: sin el CSA de prueba, salvo que lo pida. */
-export function csasVisibles(todos: string[], incluirPrueba: boolean): string[] {
-  return incluirPrueba ? todos : todos.filter(n => n !== CSA_PRUEBA);
+/** Reabrir: solo una instancia hecha, del CSA dueño, en la semana en curso (no futura). */
+export function puedeReabrir(
+  estatus: EstatusInstancia,
+  esDuenoDeLaRutina: boolean,
+  semana: string | null,
+  semanaActual: string | null,
+): boolean {
+  return estatus === 'hecha' && esDuenoDeLaRutina && !!semana && semana === semanaActual;
 }
 
-// ─── Formularios ───────────────────────────────────────────────────────────
-
-export function esUrlValida(texto: string): boolean {
-  try {
-    return new URL(texto.trim()).protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
+// ─── Formularios de cierre ─────────────────────────────────────────────────
 
 export interface FormHecha {
   modo: 'evidencia' | 'sin_hallazgos';
@@ -186,37 +186,3 @@ export function validarHecha(f: FormHecha): string | null {
 export function validarSalto(motivo: string): string | null {
   return motivo.trim() ? null : 'Escribe el motivo para saltarla.';
 }
-
-export interface FormDerivada {
-  titulo: string;
-  metricaExito: string;
-  responsableRol: string;
-  vence: string;
-}
-
-export function validarDerivada(f: FormDerivada): string | null {
-  if (!f.titulo.trim()) return 'Escribe la acción concreta.';
-  if (!f.responsableRol) return 'Elige quién es responsable.';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.vence)) return 'Elige la fecha compromiso.';
-  if (!f.metricaExito.trim()) return 'Escribe la métrica de éxito.';
-  return null;
-}
-
-/** Las actividades del CSA de prueba siempre empiezan con "[PRUEBA]". */
-export function tituloFinal(titulo: string, esPrueba: boolean): string {
-  const limpio = titulo.trim();
-  if (!esPrueba || limpio.startsWith(PREFIJO_PRUEBA)) return limpio;
-  return `${PREFIJO_PRUEBA} ${limpio}`;
-}
-
-/** Roles válidos de `actividades.responsable_rol` (CHECK de la tabla). */
-export const ROLES_RESPONSABLE: { valor: string; etiqueta: string }[] = [
-  { valor: 'direccion', etiqueta: 'Dirección' },
-  { valor: 'gerente', etiqueta: 'Gerente' },
-  { valor: 'asesor', etiqueta: 'Asesor' },
-  { valor: 'csa', etiqueta: 'CSA' },
-  { valor: 'agencia', etiqueta: 'Agencia' },
-  { valor: 'proveedor', etiqueta: 'Proveedor' },
-  { valor: 'area_revo', etiqueta: 'Área Revo' },
-  { valor: 'tech', etiqueta: 'Tech' },
-];

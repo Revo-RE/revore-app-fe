@@ -63,7 +63,11 @@ la marca y la idea de la pantalla de usuarios.
 | El CSA de prueba es la cuenta de Axel (axel@revore.mx), por ahora con `rol = 'csa'` y `csa_nombre = 'PRUEBA'`. El generador le da solo sus 3 filas de cartera por semana (`apertura-semanal`, `rutina-diaria`, `sesion-director`), sin cliente ni proyecto. | Las pruebas de la fase 1 usan esas 3 filas (§6). |
 | Las filas permanentes de `PRUEBA` se aceptan; Axel las limpia en la base. | — |
 | Las vistas y estadísticas del director excluyen `csa_nombre = 'PRUEBA'` por omisión. | Selector de CSA del director sin `PRUEBA`, salvo la casilla "Incluir el CSA de prueba" (§3.3). |
-| Rutina diaria: la base la marca hecha en cuanto se registra una casilla, y las casillas siguen editables hasta que se selle la semana. | Las casillas se pueden marcar y desmarcar con la instancia pendiente o hecha; solo una saltada o una semana sellada las fija (§4, pantalla 1). |
+| Rutina diaria: las casillas siguen editables, con la instancia pendiente o hecha, hasta que se selle la semana. **Corrección:** la base no la cierra sola; se cierra como cualquier instancia, y al sellarse queda como esté (pendiente cuenta como no hecha). | Las casillas se pueden marcar y desmarcar con la instancia pendiente o hecha; solo una saltada o una semana sellada las fija (§4, pantalla 1). |
+| Fase 1 probada con `PRUEBA` (candado `P0001`, sin hallazgos, saltar, casillas, semanas). | — |
+| 12: "Reabrir" solo en la semana en curso, solo para el CSA dueño, con diálogo de confirmación. La base permite hecha → pendiente en la semana en curso y limpia `hecha_en`. | Botón "Reabrir" en instancias hechas (§4, pantalla 1). |
+| 13: las actividades derivadas de cartera sin proyecto están bien. Selector **opcional** de proyecto en el formulario, solo con los proyectos del CSA en sus filas de rutina de la semana en curso (nunca de `PRUEBA`), por omisión "Ninguno". Nunca texto libre. | Formulario compartido de actividad (§4). |
+| 14: el trigger pide actividad derivada o «sin hallazgos» con justificación en toda instancia que se marca hecha, incluida la rutina diaria. | Sin cambio: la pantalla ya lo asumía. |
 
 ---
 
@@ -497,13 +501,20 @@ detalle técnico.
     - hecha, con liga `https://` y al menos una actividad derivada, o con
       `sin_hallazgos` más justificación (la liga es opcional);
     - saltada, con motivo.
-  - Casillas L–V de la rutina diaria (`dias`), una por clic. La base marca la instancia
-    hecha al registrar la primera casilla; las casillas siguen editables, pendiente o
-    hecha, hasta que se selle la semana. Solo una instancia saltada las fija.
-  - `actividades.insert` para la actividad derivada: acción, responsable (rol), fecha y
-    métrica de éxito, más `origen = 'rutina'`, `instancia_id`,
-    `creado_por = 'csa:<csa_nombre>'` y el cliente y proyecto de la instancia (vacíos en
-    las filas de cartera). Si el CSA es `PRUEBA`, el título se guarda con "[PRUEBA]".
+  - Casillas L–V de la rutina diaria (`dias`), una por clic. Siguen editables, pendiente
+    o hecha, hasta que se selle la semana; solo una instancia saltada las fija. La
+    rutina diaria se cierra como cualquier otra (con el candado); si se sella pendiente,
+    cuenta como no hecha.
+  - Reabrir (hecha → pendiente): solo el CSA dueño, solo en la semana en curso, con
+    diálogo de confirmación. La base limpia `hecha_en`; la evidencia, la justificación y
+    las derivadas se conservan y el formulario arranca con ellas.
+  - `actividades.insert` para la actividad derivada, con el formulario compartido de
+    actividad: acción, rol del responsable, persona (opcional, de `responsables`), fecha y
+    métrica de éxito, más `origen = 'rutina'`, `instancia_id` y
+    `creado_por = 'csa:<csa_nombre>'`. Proyecto: el de la instancia si lo tiene; si no,
+    uno opcional de los proyectos del CSA en su rutina de la semana en curso (por omisión
+    "Ninguno"; el CSA de prueba no tiene). Si el CSA es `PRUEBA`, el título se guarda con
+    "[PRUEBA]".
 - **En pantalla:**
   - KPI de cumplimiento (hechas entre total), saltadas y cuántas veces se usó
     "sin hallazgos".
@@ -516,9 +527,7 @@ detalle técnico.
     solo lectura.
   - Errores esperados: `sellado`, las dos partes del candado, `salto_con_motivo`.
 - **Fuera de la fase 1:**
-  - Reabrir una instancia cerrada por error (pregunta 12).
-  - Elegir una persona de `responsables` (llega en la fase 2; por ahora el responsable
-    es un rol).
+  - Reabrir una instancia saltada (la base solo confirmó hecha → pendiente).
   - La mini-sesión por disparador (pregunta 3).
 - **Supuesto:** el generador ya aplica `rutina_proyectos_ajustes`; la pantalla no filtra
   con ella (pregunta 9).
@@ -689,11 +698,11 @@ ya no se reabren.
 
 1. **Carga.** Entrar a Consolas. Se abre `csa/rutina` con "Semana 2026-S48 · 23–29 nov
    2026 · PRUEBA", el aviso PRUEBA y 3 filas "Portafolio" en Pendiente. KPI 0%, 0 de 3.
-2. **Rutina diaria.** En la fila de la rutina diaria, marcar X. La base la pone en Hecha
-   y la columna Evidencia dice "1 de 5 días". Marcar también L, M y J (J aparece
-   resaltado como hoy): siguen activas aunque la fila esté Hecha. Recargar (F5): siguen
+2. **Rutina diaria.** En la fila de la rutina diaria, marcar L, M, X y J (J aparece
+   resaltado como hoy). La columna Evidencia dice "4 de 5 días". Recargar (F5): siguen
    marcadas. Desmarcar una y volver a marcarla. Al pasar el mouse sobre una casilla, el
-   tooltip dice "Marcar …" o "Desmarcar …".
+   tooltip dice "Marcar …" o "Desmarcar …". Las casillas siguen activas aunque la fila
+   esté Hecha.
 3. **Validación del formulario.** Abrir "Apertura Semanal" y pulsar "Marcar hecha" sin
    liga: aviso "Agrega la liga…" y foco en la liga. Escribir `drive.google.com/x`: aviso
    "La liga debe empezar con https://". Ninguno de los dos llega a la base.
@@ -813,12 +822,7 @@ rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan
 
 **De la fase 1 (rutina construida)**
 
-12. **Reabrir una instancia.** Hoy una fila hecha o saltada por error ya no se puede
-    reabrir desde la pantalla. ¿Se agrega "Reabrir" en la semana en curso (vuelve a
-    pendiente sin borrar la evidencia ni el motivo), o se corrige en la base?
-13. **Actividades derivadas de filas de cartera.** Heredan cliente y proyecto de la
-    instancia; en las filas de cartera quedan sin proyecto. ¿Está bien, o deben pedir un
-    proyecto de la lista madre?
-14. **Alcance del candado.** La rutina diaria la cierra la base sola (26 nov). Para las
-    demás: ¿el trigger pide actividad derivada a todas, o solo a las que tienen
-    `requiere_evidencia`? La pantalla asume que a todas y deja que la base decida.
+12–14 resueltas el 26 nov (§0).
+
+15. **Reabrir una saltada.** La base confirmó hecha → pendiente. ¿También saltada →
+    pendiente? Por ahora "Reabrir" solo aparece en instancias hechas.
