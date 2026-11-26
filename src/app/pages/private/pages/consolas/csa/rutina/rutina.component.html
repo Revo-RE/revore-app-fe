@@ -101,10 +101,6 @@
     justificación. El uso de «sin hallazgos» se cuenta y lo ve el director.
   </p>
 
-  @if (errorDias(); as e) {
-    <app-aviso-error [error]="e" />
-  }
-
   @if (error(); as e) {
     <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="recargar()" />
   } @else if (cargando() && !filas().length) {
@@ -145,6 +141,8 @@
                       [class.rutina__dia--hecho]="dias(f)[l]"
                       [class.rutina__dia--hoy]="l === letraHoy()"
                       [attr.aria-pressed]="dias(f)[l]"
+                      [attr.title]="tituloDia(f, l)"
+                      [attr.aria-busy]="guardandoDias() === f.instancia.id"
                       [disabled]="!puedeMarcarDias(f)"
                       (click)="alternarDia(f, l)"
                     >
@@ -162,23 +160,33 @@
               </span>
             </td>
             <td class="rutina__evidencia">
-              @switch (estatus(f)) {
-                @case ('hecha') {
-                  @if (f.instancia.sin_hallazgos) {
-                    Sin hallazgos
-                  } @else if (f.instancia.evidencia_url; as url) {
-                    <a class="c-liga" [href]="url" target="_blank" rel="noopener noreferrer">Evidencia</a>
-                  }
+              @if (esDiaria(f)) {
+                {{ diasMarcados(f) }} de 5 días
+                @if (estatus(f) === 'saltada') {
+                  · {{ f.instancia.motivo_salto }}
+                }
+                @if (f.derivadas.length) {
                   · {{ f.derivadas.length }} {{ f.derivadas.length === 1 ? 'actividad' : 'actividades' }}
                 }
-                @case ('saltada') {
-                  {{ f.instancia.motivo_salto }}
-                }
-                @default {
-                  @if (f.derivadas.length) {
-                    {{ f.derivadas.length }} {{ f.derivadas.length === 1 ? 'actividad derivada' : 'actividades derivadas' }}
-                  } @else {
-                    —
+              } @else {
+                @switch (estatus(f)) {
+                  @case ('hecha') {
+                    @if (f.instancia.sin_hallazgos) {
+                      Sin hallazgos
+                    } @else if (f.instancia.evidencia_url; as url) {
+                      <a class="c-liga" [href]="url" target="_blank" rel="noopener noreferrer">Evidencia</a>
+                    }
+                    · {{ f.derivadas.length }} {{ f.derivadas.length === 1 ? 'actividad' : 'actividades' }}
+                  }
+                  @case ('saltada') {
+                    {{ f.instancia.motivo_salto }}
+                  }
+                  @default {
+                    @if (f.derivadas.length) {
+                      {{ f.derivadas.length }} {{ f.derivadas.length === 1 ? 'actividad derivada' : 'actividades derivadas' }}
+                    } @else {
+                      —
+                    }
                   }
                 }
               }
@@ -194,6 +202,13 @@
               </button>
             </td>
           </tr>
+          @if (errorDias(); as ed) {
+            @if (ed.id === f.instancia.id) {
+              <tr class="rutina__detalle">
+                <td colspan="6"><app-aviso-error [error]="ed.error" /></td>
+              </tr>
+            }
+          }
           @if (abierta() === f.instancia.id) {
             <tr class="rutina__detalle">
               <td colspan="6">

@@ -3,7 +3,9 @@ import type { CatalogoRutina, InstanciaRutina } from '../../datos/rutina.repo';
 import type { PerfilConsola } from '../../nucleo/tipos';
 import {
   armarFilas,
+  casillasBloqueadas,
   csasVisibles,
+  diasMarcados,
   esUrlValida,
   leerDias,
   letraDeHoy,
@@ -66,6 +68,17 @@ describe('consolas · rutina (lógica)', () => {
     expect(leerDias({ L: true, M: false, X: true })).toEqual({ L: true, M: false, X: true, J: false, V: false });
     expect(leerDias(null)).toEqual({ L: false, M: false, X: false, J: false, V: false });
     expect(leerDias({ L: 'true' })).toEqual({ L: false, M: false, X: false, J: false, V: false });
+  });
+
+  it('cuenta las casillas marcadas', () => {
+    expect(diasMarcados(leerDias({ L: true, X: true }))).toBe(2);
+    expect(diasMarcados(leerDias(null))).toBe(0);
+  });
+
+  it('las casillas siguen editables con la instancia hecha; solo una saltada las fija', () => {
+    expect(casillasBloqueadas('pendiente')).toBeFalse();
+    expect(casillasBloqueadas('hecha')).toBeFalse();
+    expect(casillasBloqueadas('saltada')).toBeTrue();
   });
 
   it('ubica el día de hoy solo de lunes a viernes de esa semana', () => {

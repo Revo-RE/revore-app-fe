@@ -22,7 +22,9 @@ import { PanelInstanciaComponent } from './panel-instancia.component';
 import {
   LETRAS_DIA,
   armarFilas,
+  casillasBloqueadas,
   csasVisibles,
+  diasMarcados,
   estatusDe,
   leerDias,
   letraDeHoy,
@@ -35,6 +37,7 @@ import {
 } from './rutina.logica';
 
 const ETIQUETA_ESTATUS = { pendiente: 'Pendiente', hecha: 'Hecha', saltada: 'Saltada' } as const;
+const NOMBRE_DIA: Record<LetraDia, string> = { L: 'lunes', M: 'martes', X: 'miércoles', J: 'jueves', V: 'viernes' };
 
 /**
  * Rutina de la semana (mockup CSA 04). El CSA ve y cierra la suya; el director
@@ -111,7 +114,8 @@ export class RutinaComponent {
   protected readonly error = signal<ErrorConsola | null>(null);
   protected readonly abierta = signal<string | null>(null);
   protected readonly guardandoDias = signal<string | null>(null);
-  protected readonly errorDias = signal<ErrorConsola | null>(null);
+  /** Error de casillas, con la fila donde ocurrió (se muestra debajo de esa fila). */
+  protected readonly errorDias = signal<{ id: string; error: ErrorConsola } | null>(null);
 
   protected readonly resumen = computed(() => resumir(this.filas()));
   protected readonly soloLectura = computed<MotivoSoloLectura>(() =>
@@ -243,7 +247,26 @@ export class RutinaComponent {
   }
 
   protected puedeMarcarDias(fila: FilaRutina): boolean {
-    return !this.soloLectura() && estatusDe(fila.instancia) === 'pendiente' && this.guardandoDias() === null;
+    return this.porQueNoMarcarDias(fila) === null;
+  }
+
+  /** null si se puede marcar; si no, el motivo (va en el tooltip de la casilla). */
+  protected porQueNoMarcarDias(fila: FilaRutina): string | null {
+    const soloLectura = this.soloLectura();
+    if (soloLectura) return this.textoSoloLectura(soloLectura);
+    if (casillasBloqueadas(estatusDe(fila.instancia))) return 'La instancia se saltó.';
+    if (this.guardandoDias() !== null) return 'Guardando…';
+    return null;
+  }
+
+  protected diasMarcados(fila: FilaRutina): number {
+    return diasMarcados(leerDias(fila.instancia.dias));
+  }
+
+  protected tituloDia(fila: FilaRutina, letra: LetraDia): string {
+    const motivo = this.porQueNoMarcarDias(fila);
+    if (motivo) return motivo;
+    return `${this.dias(fila)[letra] ? 'Desmarcar' : 'Marcar'} ${NOMBRE_DIA[letra]}`;
   }
 
   protected async alternarDia(fila: FilaRutina, letra: LetraDia): Promise<void> {
@@ -256,7 +279,8 @@ export class RutinaComponent {
       this.reemplazar(r.datos);
       return;
     }
-    this.errorDias.set(r.error);
+    console.warn('[consolas] No se guardaron las casillas', r.error);
+    this.errorDias.set({ id: fila.instancia.id, error: r.error });
     if (r.error.tipo === 'sellado' || r.error.tipo === 'sin_efecto') void this.recargar();
   }
 

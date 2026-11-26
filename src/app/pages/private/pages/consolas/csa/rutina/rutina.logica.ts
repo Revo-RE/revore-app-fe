@@ -16,6 +16,19 @@ export function leerDias(valor: unknown): DiasRutina {
   return { L: fuente['L'] === true, M: fuente['M'] === true, X: fuente['X'] === true, J: fuente['J'] === true, V: fuente['V'] === true };
 }
 
+export function diasMarcados(dias: DiasRutina): number {
+  return LETRAS_DIA.filter(l => dias[l]).length;
+}
+
+/**
+ * Rutina diaria (decisión 26 nov): la base la marca hecha en cuanto se registra
+ * una casilla, y las casillas siguen editables hasta que se selle la semana.
+ * Solo una instancia saltada deja las casillas fijas.
+ */
+export function casillasBloqueadas(estatus: EstatusInstancia): boolean {
+  return estatus === 'saltada';
+}
+
 /** Letra del día de hoy si cae de lunes a viernes de esa semana. */
 export function letraDeHoy(semana: string, hoy: string): LetraDia | null {
   const { lunes } = rangoDe(semana);

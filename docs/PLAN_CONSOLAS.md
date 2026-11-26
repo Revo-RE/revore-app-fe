@@ -63,6 +63,7 @@ la marca y la idea de la pantalla de usuarios.
 | El CSA de prueba es la cuenta de Axel (axel@revore.mx), por ahora con `rol = 'csa'` y `csa_nombre = 'PRUEBA'`. El generador le da solo sus 3 filas de cartera por semana (`apertura-semanal`, `rutina-diaria`, `sesion-director`), sin cliente ni proyecto. | Las pruebas de la fase 1 usan esas 3 filas (§6). |
 | Las filas permanentes de `PRUEBA` se aceptan; Axel las limpia en la base. | — |
 | Las vistas y estadísticas del director excluyen `csa_nombre = 'PRUEBA'` por omisión. | Selector de CSA del director sin `PRUEBA`, salvo la casilla "Incluir el CSA de prueba" (§3.3). |
+| Rutina diaria: la base la marca hecha en cuanto se registra una casilla, y las casillas siguen editables hasta que se selle la semana. | Las casillas se pueden marcar y desmarcar con la instancia pendiente o hecha; solo una saltada o una semana sellada las fija (§4, pantalla 1). |
 
 ---
 
@@ -491,13 +492,14 @@ detalle técnico.
   - Las `actividades` con `instancia_id` de esas filas.
   - Los `escalamientos` vivos del CSA (abiertos o en sesión), para el aviso de arriba.
   - Director: los `csa_nombre` activos de `consola_usuarios`, sin `PRUEBA` por omisión.
-- **Escribe** (solo el CSA dueño, en la semana en curso o una futura, y solo instancias
-  pendientes):
-  - `rutina_instancias.update`:
+- **Escribe** (solo el CSA dueño, en la semana en curso o una futura):
+  - `rutina_instancias.update`, sobre instancias pendientes:
     - hecha, con liga `https://` y al menos una actividad derivada, o con
       `sin_hallazgos` más justificación (la liga es opcional);
-    - saltada, con motivo;
-    - casillas L–V de la rutina diaria (`dias`), una por clic.
+    - saltada, con motivo.
+  - Casillas L–V de la rutina diaria (`dias`), una por clic. La base marca la instancia
+    hecha al registrar la primera casilla; las casillas siguen editables, pendiente o
+    hecha, hasta que se selle la semana. Solo una instancia saltada las fija.
   - `actividades.insert` para la actividad derivada: acción, responsable (rol), fecha y
     métrica de éxito, más `origen = 'rutina'`, `instancia_id`,
     `creado_por = 'csa:<csa_nombre>'` y el cliente y proyecto de la instancia (vacíos en
@@ -687,9 +689,11 @@ ya no se reabren.
 
 1. **Carga.** Entrar a Consolas. Se abre `csa/rutina` con "Semana 2026-S48 · 23–29 nov
    2026 · PRUEBA", el aviso PRUEBA y 3 filas "Portafolio" en Pendiente. KPI 0%, 0 de 3.
-2. **Rutina diaria.** En la fila de la rutina diaria, marcar L, M, X y J (J aparece
-   resaltado como hoy). Cada casilla se pinta en marino al guardar. Recargar (F5): siguen
-   marcadas. Desmarcar una y volver a marcarla.
+2. **Rutina diaria.** En la fila de la rutina diaria, marcar X. La base la pone en Hecha
+   y la columna Evidencia dice "1 de 5 días". Marcar también L, M y J (J aparece
+   resaltado como hoy): siguen activas aunque la fila esté Hecha. Recargar (F5): siguen
+   marcadas. Desmarcar una y volver a marcarla. Al pasar el mouse sobre una casilla, el
+   tooltip dice "Marcar …" o "Desmarcar …".
 3. **Validación del formulario.** Abrir "Apertura Semanal" y pulsar "Marcar hecha" sin
    liga: aviso "Agrega la liga…" y foco en la liga. Escribir `drive.google.com/x`: aviso
    "La liga debe empezar con https://". Ninguno de los dos llega a la base.
@@ -703,14 +707,16 @@ ya no se reabren.
    gerente", la columna Evidencia dice "1 actividad derivada" y el aviso del candado se
    quita.
 6. **Hecha con evidencia.** Pulsar "Marcar hecha" otra vez. La fila queda Hecha con
-   "Evidencia · 1 actividad"; el panel muestra la liga y la hora. KPI 33%, 1 de 3.
-7. **Saltar.** Abrir "Sesión con el director", pulsar "Saltar" sin motivo: aviso "Escribe
-   el motivo para saltarla.". Escribir "Prueba de salto" y saltar. Queda Saltada; el KPI
-   sigue en 33% con 1 saltada.
-8. **Sin hallazgos.** Abrir la rutina diaria, elegir "Sin hallazgos esta semana" y
-   pulsar "Marcar hecha" sin justificación: aviso y foco en la justificación. Escribir
+   "Evidencia · 1 actividad"; el panel muestra la liga y la hora. KPI 67%, 2 de 3 (la
+   rutina diaria ya cuenta como hecha).
+7. **Sin hallazgos.** Abrir "Sesión con el director", elegir "Sin hallazgos esta semana"
+   y pulsar "Marcar hecha" sin justificación: aviso y foco en la justificación. Escribir
    "Prueba: semana sin hallazgos" y marcar. Queda Hecha con "Sin hallazgos · 0
-   actividades"; las casillas quedan bloqueadas. KPI 67%, «sin hallazgos»: 1.
+   actividades". KPI 100%, «sin hallazgos»: 1.
+8. **Saltar (semana 2026-S49).** Con las 3 filas de S48 cerradas, se prueba la semana
+   que entra: abrir una fila de S49, pulsar "Saltar" sin motivo (aviso "Escribe el
+   motivo para saltarla."), escribir "Prueba de salto" y saltar. Queda Saltada; si es la
+   rutina diaria, sus casillas quedan fijas.
 9. **Semanas.** "‹ Anterior" (2026-S47): aviso "Semana sellada" y nada editable.
    "Siguiente ›" hasta 2026-S49: "Esta semana todavía no se genera…". "Semana en curso"
    regresa a S48.
@@ -813,6 +819,6 @@ rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan
 13. **Actividades derivadas de filas de cartera.** Heredan cliente y proyecto de la
     instancia; en las filas de cartera quedan sin proyecto. ¿Está bien, o deben pedir un
     proyecto de la lista madre?
-14. **Alcance del candado.** ¿El trigger pide actividad derivada a todas las instancias,
-    incluida la rutina diaria, o solo a las que tienen `requiere_evidencia`? La pantalla
-    asume que a todas y deja que la base decida.
+14. **Alcance del candado.** La rutina diaria la cierra la base sola (26 nov). Para las
+    demás: ¿el trigger pide actividad derivada a todas, o solo a las que tienen
+    `requiere_evidencia`? La pantalla asume que a todas y deja que la base decida.

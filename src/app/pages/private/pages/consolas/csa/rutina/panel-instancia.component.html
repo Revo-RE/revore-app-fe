@@ -86,6 +86,12 @@
     @switch (estatus()) {
       @case ('hecha') {
         <h3 class="c-label">Cerrada como hecha</h3>
+        @if (esDiaria()) {
+          <p class="panel__ayuda">
+            La base la marca hecha al registrar las casillas. Las casillas se pueden cambiar en la tabla hasta que se
+            selle la semana.
+          </p>
+        }
         @if (instancia().sin_hallazgos) {
           <p class="panel__texto"><strong>Sin hallazgos.</strong> {{ instancia().justificacion }}</p>
         }
@@ -101,6 +107,12 @@
       }
       @default {
         @if (editable()) {
+          @if (esDiaria()) {
+            <p class="panel__ayuda">
+              Se marca hecha sola al registrar la primera casilla en la tabla. Aquí solo hace falta para saltarla o
+              cerrarla sin hallazgos.
+            </p>
+          }
           <h3 class="c-label">Marcar hecha</h3>
           <div class="panel__modos" role="radiogroup" aria-label="Cómo se cierra">
             <label>

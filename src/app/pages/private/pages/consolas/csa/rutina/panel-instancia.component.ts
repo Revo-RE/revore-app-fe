@@ -63,6 +63,7 @@ export class PanelInstanciaComponent {
   protected readonly catalogo = computed(() => this.fila().catalogo);
   protected readonly derivadas = computed(() => this.fila().derivadas);
   protected readonly estatus = computed(() => estatusDe(this.instancia()));
+  protected readonly esDiaria = computed(() => this.catalogo()?.cadencia === 'diaria');
   protected readonly hechaEn = computed(() => {
     const iso = this.instancia().hecha_en;
     return iso ? etiquetaMomento(iso) : '';
