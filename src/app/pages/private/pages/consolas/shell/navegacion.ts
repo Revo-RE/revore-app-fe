@@ -10,5 +10,6 @@ export interface ItemNav {
 
 /** Pestañas de la consola, en el orden del mockup. Cada fase agrega las suyas. */
 export const NAV_CONSOLA: readonly ItemNav[] = [
+  { etiqueta: 'Compromisos', ruta: `${RUTA_CONSOLAS}/csa/compromisos`, roles: ['csa', 'director'] },
   { etiqueta: 'Rutina', ruta: `${RUTA_CONSOLAS}/csa/rutina`, roles: ['csa', 'director'] },
 ];

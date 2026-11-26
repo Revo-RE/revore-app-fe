@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { SesionConsolaService } from '../../nucleo/sesion-consola.service';
-import { RutinaRepo, type CatalogoRutina, type InstanciaRutina, type ProyectoDelCsa } from '../../datos/rutina.repo';
+import { RutinaRepo, type CatalogoRutina, type InstanciaRutina } from '../../datos/rutina.repo';
 import { ActividadesRepo, type Actividad } from '../../datos/actividades.repo';
 import { EscalamientosRepo, type EscalamientoVivo } from '../../datos/escalamientos.repo';
 import type { ErrorConsola } from '../../nucleo/errores';
-import { CSA_PRUEBA } from '../../nucleo/tipos';
 import { VistaCsaService } from '../../compartido/vista-csa.service';
 import { SelectorCsaComponent } from '../../compartido/selector-csa/selector-csa.component';
 import {
@@ -89,11 +88,8 @@ export class RutinaComponent {
   protected readonly csa = this.vista.csa;
   protected readonly sinCsaNombre = computed(() => this.perfil()?.rol === 'csa' && !this.perfil()?.csa_nombre);
 
-  /**
-   * Proyectos que se ofrecen al crear una actividad derivada: los del CSA en su
-   * rutina de la semana en curso. El CSA de prueba no tiene (nunca toca proyectos reales).
-   */
-  protected readonly proyectos = signal<ProyectoDelCsa[]>([]);
+  /** Proyectos para la actividad derivada (ver VistaCsaService.proyectos). */
+  protected readonly proyectos = this.vista.proyectos;
 
   // ─── Datos ──────────────────────────────────────────────────────────────
 
@@ -129,20 +125,6 @@ export class RutinaComponent {
         else this.filas.set([]);
       });
     });
-    effect(() => {
-      const semanaActual = this.semanaActual();
-      const csa = this.csa();
-      const dueno = this.vista.esDueno();
-      untracked(() => void this.cargarProyectos(semanaActual, csa, dueno));
-    });
-  }
-
-  private async cargarProyectos(semanaActual: string | null, csa: string | null, dueno: boolean): Promise<void> {
-    this.proyectos.set([]);
-    if (!semanaActual || !csa || !dueno || csa === CSA_PRUEBA) return;
-    const r = await this.rutina.proyectosDeSemana(semanaActual, csa);
-    // Si falla, el selector queda en "Ninguno": la actividad se puede crear sin proyecto.
-    if (r.ok) this.proyectos.set(r.datos);
   }
 
   // ─── Carga ──────────────────────────────────────────────────────────────

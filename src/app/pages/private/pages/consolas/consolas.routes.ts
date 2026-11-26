@@ -26,6 +26,12 @@ export const consolasRoutes: Routes = [
             canActivate: [consolaRolGuard('csa', 'director')],
             loadComponent: () => import('./csa/rutina/rutina.component').then(c => c.RutinaComponent),
           },
+          {
+            path: 'csa/compromisos',
+            canActivate: [consolaRolGuard('csa', 'director')],
+            loadComponent: () =>
+              import('./csa/compromisos/compromisos.component').then(c => c.CompromisosComponent),
+          },
           { path: '**', redirectTo: '' },
         ],
       },

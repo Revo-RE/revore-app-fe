@@ -1,8 +1,8 @@
 # Plan: Consolas del CSA y del Director en la plataforma
 
-**Estado:** aprobado con las decisiones del 25 y 26 nov 2026 (§0). Fase 0 aprobada y
-probada. Fase 1 (rutina del CSA) construida en la rama `consolas`, sin push, en revisión.
-· **Rama:** `consolas`
+**Estado:** aprobado con las decisiones del 25 y 26 nov 2026 (§0). Fases 0 y 1 aprobadas
+y probadas. Ajustes de la fase 1 y fase 2 (compromisos) construidos en la rama
+`consolas`, sin push, en revisión. · **Rama:** `consolas`
 
 **Qué es esto:** el plan para construir las consolas del CSA y del Director como un
 módulo nuevo de esta app Angular. Las consolas leen y escriben los cajones que ya están
@@ -232,19 +232,29 @@ src/app/pages/private/pages/consolas/
 │   ├── cliente-consola.service.ts (+ spec) [0] lista blanca, sin delete/upsert, helpers
 │   ├── usuarios.repo.ts                [0] fila propia; [1] CSAs activos (director)
 │   ├── calendario.repo.ts              [0] semana en curso por RPC
-│   ├── rutina.repo.ts                  [1] catálogo, instancias, hecha, saltada, casillas
-│   ├── actividades.repo.ts             [1] derivadas de una instancia; fase 2 lo amplía
+│   ├── rutina.repo.ts                  [1] catálogo, instancias, hecha, saltada, casillas,
+│   │                                       reabrir, proyectos del CSA en la semana
+│   ├── actividades.repo.ts             [1] derivadas; [2] abiertas, cerradas (paginadas),
+│   │                                       crear y actualizar
+│   ├── responsables.repo.ts            [2] activos y alta (sin correo ni teléfono)
 │   ├── escalamientos.repo.ts           [1] vivos de un CSA (lectura); fase 5 escribe
 │   ├── semaforo.repo.ts                fase 3
 │   ├── expedientes.repo.ts             fase 3
-│   ├── catalogos.repo.ts               fase 4
-│   └── listas-madre.repo.ts            fase 2 (Desarrolladores y Proyectos, solo lectura)
+│   └── catalogos.repo.ts               fase 4
 ├── compartido/
 │   ├── aviso-error/                    [0] aviso en línea
-│   └── estilos/_consolas.scss          [0] tokens y clases de marca; [1] notas, estados, campos
+│   ├── confirmacion/                   [1] diálogo de confirmación (<dialog> nativo)
+│   ├── form-actividad/                 [1] alta de actividad (4 elementos) y sus reglas (+ spec)
+│   ├── selector-responsable/           [1] elegir o dar de alta una persona
+│   ├── selector-csa/                   [1] selector de CSA del director
+│   ├── vista-csa.service.ts            [1] de quién es la consola y sus proyectos
+│   ├── responsables.service.ts         [1] lista de personas en caché
+│   └── estilos/_consolas.scss          [0] tokens y clases; [1] notas, estados, campos;
+│                                           [2] KPIs y filtros
 ├── csa/
 │   ├── rutina/                         [1] pantalla, panel de instancia, lógica (+ spec)
-│   └── compromisos/ semaforo/ portafolio/ cliente/ plantillas/ estadisticas/
+│   ├── compromisos/                    [2] pantalla, panel de actividad, lógica (+ spec)
+│   └── semaforo/ portafolio/ cliente/ plantillas/ estadisticas/
 ├── director/   portafolio/ escalamientos/
 └── configuracion/
 ```
@@ -330,13 +340,13 @@ Construida en la fase 0 (`datos/cliente-consola.service.ts`):
    - No se crea ningún otro `createClient` ni se agregan llaves a `environment`.
    - Ningún dato de consola pasa por el backend.
 2. **Listas blancas:** nombrar otra tabla o función no compila. Las listas crecen con
-   cada fase, cuando la pantalla que las usa existe. Después de la fase 1:
+   cada fase, cuando la pantalla que las usa existe. Después de la fase 2:
    - `tabla(nombre: TablaConsola)` (select, insert y update): `rutina_instancias`,
-     `actividades`.
+     `actividades`, `responsables`.
    - `lectura(nombre: TablaLectura)` (solo select): `consola_usuarios`,
      `rutina_catalogo`, `escalamientos`. Aquí van los catálogos, el directorio y lo que
      todavía no tiene pantalla que lo escriba. Las tablas madre (`Desarrolladores`,
-     `Proyectos`) entrarán aquí en la fase 2.
+     `Proyectos`) no hacen falta: los proyectos salen de la rutina del CSA (decisión 13).
    - `funcion(nombre: FuncionConsola)`: `consolas_semana_actual`.
 3. **Sin borrar ni upsert:** `tabla()` regresa el query builder sin `delete` ni `upsert`
    y `lectura()` uno con solo `select`. Una prueba lo revisa al compilar.
@@ -532,24 +542,42 @@ detalle técnico.
 - **Supuesto:** el generador ya aplica `rutina_proyectos_ajustes`; la pantalla no filtra
   con ella (pregunta 9).
 
-**2. Compromisos y actividades (mockup 03) · fase 2**
+**2. Compromisos y actividades (mockup 03) · fase 2, construida**
 
 - **Lee:**
-  - `actividades` del CSA con `responsables` (nombre, tipo, organización).
-  - Filtros del mockup: Todos, Vencidos y por vencer, Verificables por dato, Cualitativos
-    y De checklist.
-  - `Proyectos` y `Desarrolladores`, para elegir proyecto y cliente.
-- **Escribe:**
-  - `actividades.insert` con los 4 elementos: acción, responsable, fecha y métrica de
-    éxito, más `proyecto_id`, `proyecto_nombre` y `cliente_nombre` de la lista madre.
-  - `actividades.update` de estatus (pendiente, en proceso, cumplida, no cumplida),
-    fecha, responsable, evidencia y detalle.
-  - `responsables.insert` cuando la persona es nueva.
-  - **Sin cancelar** hasta que exista la columna del motivo (decisión 8).
-- **CSA `PRUEBA`:** el título se guarda siempre con el prefijo "[PRUEBA]"; la UI lo pone
-  y no deja quitarlo.
-- **En pantalla:** KPIs de abiertos, vencidos y "esperan conversación". "Verificados
-  solos" y el veredicto contra el dato de ventas quedan para después.
+  - `actividades` abiertas del CSA (pendiente, en proceso), con la persona responsable
+    (`responsables`: nombre, tipo, organización).
+  - Las cerradas (cumplida, no cumplida, cancelada) solo al elegir el filtro "Cerrados",
+    de 25 en 25, de la más reciente a la más vieja.
+  - `responsables` activos: id, nombre, tipo, organización y puesto. Nunca correo ni
+    teléfono.
+  - Los proyectos del CSA en su rutina de la semana en curso (ver pantalla 1).
+- **Escribe** (solo el CSA dueño):
+  - `actividades.insert` (`origen = 'manual'`) con el formulario compartido: acción, rol
+    del responsable, persona (opcional), fecha, métrica de éxito, proyecto (opcional, de
+    los suyos) y detalle (opcional).
+  - `actividades.update` de estado (pendiente, en proceso, cumplida, no cumplida), fecha,
+    rol y persona responsable, liga de evidencia y detalle. Solo manda lo que cambió. La
+    acción y la métrica no se editan.
+  - `responsables.insert` cuando la persona es nueva (nombre, tipo, organización,
+    puesto).
+  - **Sin cancelar** hasta que exista la columna del motivo (decisión 8). Una actividad
+    cancelada desde otro lado se ve, pero no se edita.
+- **CSA `PRUEBA`:**
+  - Los títulos y los nombres de personas nuevas se guardan con "[PRUEBA]".
+  - No ve proyectos: sus actividades quedan sin proyecto.
+  - Las personas "[PRUEBA] …" no aparecen en las listas de los CSAs reales.
+- **En pantalla:**
+  - KPIs: abiertos, vencidos y "esperan conversación" (cualitativos, sin dato que los
+    verifique, vencidos o que vencen en los próximos 7 días; pregunta 18).
+  - Filtros: Todos (por omisión), Vencidos y por vencer (vencidos o en 7 días),
+    Verificables por dato (`verificacion = 'automatica'` o con `metrica_canonica`),
+    Cualitativos, De checklist y Cerrados.
+  - Tabla: acción con proyecto, cliente y origen; responsable; vence con "hace N días" /
+    "en N días" (las vencidas en negritas, sin rojo); métrica; estado. Un panel por fila
+    para ver y actualizar.
+  - Director: selector de CSA (sin `PRUEBA` por omisión) y todo en solo lectura.
+- **Después:** "Verificados solos" y el veredicto contra el dato de ventas; el copiloto.
 
 **3. Captura del semáforo semanal (sin mockup) · fase 3**
 
@@ -672,8 +700,8 @@ reglas del LEEME de seguridad: RLS y políticas en la misma migración, vistas c
 | Fase | Qué entra | Listo cuando | Estado |
 |---|---|---|---|
 | 0. Base | Ruta perezosa, shell, guards, sesión, capa de datos, traductor de errores, semanas, estilos, menú y sin-acceso | El CSA `PRUEBA` entra y ve su perfil y la semana de la base; un @revore.mx sin fila cae en "sin acceso"; `ng build` pasa | Aprobada (26 nov) |
-| 1. Rutina | Pantalla 1, con evidencia por URL | Con `PRUEBA`: marcar hecha, saltar y rutina diaria funcionan, y el candado de la base se ve bien (pasos abajo) | Construida, en revisión |
-| 2. Compromisos | Pantalla 2 y responsables, sin cancelar | Con `PRUEBA`: se crea y se cierra una actividad "[PRUEBA] …" con los 4 elementos | — |
+| 1. Rutina | Pantalla 1, con evidencia por URL | Con `PRUEBA`: marcar hecha, saltar y rutina diaria funcionan, y el candado de la base se ve bien (pasos abajo) | Aprobada (26 nov); ajustes (reabrir, proyecto opcional, persona) en revisión |
+| 2. Compromisos | Pantalla 2 y responsables, sin cancelar | Con `PRUEBA`: se crea y se cierra una actividad "[PRUEBA] …" con los 4 elementos | Construida, en revisión |
 | 3. Semáforo, portafolio y expediente | Pantallas 3, 4 y 5 | Se captura un semáforo de `PRUEBA` y los datos coinciden con la base | — |
 | 4. Plantillas y estadísticas | Pantallas 6 y 7 | Se importa un checklist y se aplica a un proyecto de `PRUEBA` | — |
 | 5. Director | Pantallas 8, 9 y 10 | Un escalamiento manual de `PRUEBA` se agenda y se resuelve | — |
@@ -740,6 +768,61 @@ ya no se reabren.
     S49 pendiente, con la pestaña abierta, y después del lunes 6:00 hacer clic en una
     casilla o cerrar: aviso "Semana sellada" y la pantalla pasa a solo lectura.
 
+**Pasos de prueba de los ajustes de la fase 1 y de la fase 2** (cuenta axel@revore.mx
+como CSA `PRUEBA`, semana `2026-S48`). Todo lo que se crea lleva "[PRUEBA]".
+
+*Rutina (ajustes):*
+
+1. **Reabrir.** Abrir una fila Hecha (por ejemplo "Apertura Semanal") y pulsar "Reabrir".
+   Sale el diálogo "¿Reabrir esta instancia?". Pulsar "Cancelar": no cambia nada. Volver a
+   pulsar "Reabrir" → "Sí, reabrir": la fila queda Pendiente, el KPI baja y el formulario
+   arranca con la liga que tenía. Pulsar "Marcar hecha": vuelve a Hecha (ya tiene su
+   actividad derivada).
+2. **Dónde no aparece "Reabrir".** En una fila Saltada, y en cualquier fila de 2026-S47.
+3. **Texto de la rutina diaria.** Abrirla: el panel dice que se cierra como cualquier
+   instancia y que, si se sella pendiente, cuenta como no hecha.
+4. **Derivada con persona.** En una fila, "Agregar actividad derivada":
+   - El selector de proyecto solo tiene "Ninguno" y la nota "El CSA de prueba no tiene
+     proyectos".
+   - En "Persona responsable" elegir "+ Nueva persona…": nombre "Gerente de prueba", lado
+     Cliente, organización "Prueba SA" → "Agregar persona". Queda elegida como
+     "[PRUEBA] Gerente de prueba — Prueba SA".
+   - Acción "Enviar minuta", rol Gerente, vence 2026-11-28, métrica "Minuta enviada" →
+     Guardar. En la lista: "[PRUEBA] Enviar minuta", "[PRUEBA] Gerente de prueba
+     (Gerente)".
+
+*Compromisos:*
+
+5. **Carga.** La pestaña "Compromisos" aparece antes de "Rutina". La lista muestra las
+   actividades abiertas de PRUEBA (las de la rutina dicen "de la rutina") y los KPIs
+   Abiertos, Vencidos y Esperan conversación.
+6. **Alta manual con validación.** "+ Actividad manual" → "Crear actividad" vacío: aviso
+   "Escribe la acción concreta.". Luego: acción "Revisar tablero", rol CSA, vence
+   2026-11-25 (ayer), persona "[PRUEBA] Gerente de prueba", métrica "Tablero revisado",
+   proyecto Ninguno, detalle "Prueba fase 2" → "Crear actividad". Aparece "[PRUEBA]
+   Revisar tablero" · manual, vence "mié 25 · ayer" en negritas; Vencidos y Esperan
+   conversación suben 1; su panel se abre.
+7. **Filtros.** "Vencidos y por vencer": la vencida y las que vencen en 7 días.
+   "Verificables por dato" y "De checklist": "Ningún compromiso abierto cumple este
+   filtro.". "Cualitativos": todas.
+8. **Editar.** En "[PRUEBA] Revisar tablero": Estado "En proceso", Vence 2026-11-30 →
+   "Guardar cambios". Dice "Guardado.", la etiqueta pasa a "En proceso", vence "en 4
+   días" y Vencidos baja 1.
+9. **Validaciones de edición.** Liga "x" → "La liga debe empezar con https://.". Sin
+   tocar nada → "Sin cambios". El estado no ofrece "Cancelada".
+10. **Cerrar.** Estado "Cumplida", liga `https://example.com/tablero` → Guardar. Sale de
+    la lista; en "Cerrados" aparece como Cumplida.
+11. **No cumplida.** En "[PRUEBA] Llamar al gerente" (de la fase 1): Estado "No
+    cumplida", detalle "Prueba: no se logró" → Guardar. Pasa a "Cerrados".
+12. **Volver a abrir (opcional).** En "Cerrados", abrir la cumplida, Estado "Pendiente" →
+    Guardar: regresa a la lista de abiertas.
+13. **En la base (opcional).** `actividades` de PRUEBA: títulos con "[PRUEBA]",
+    `origen` manual o rutina, `creado_por = 'csa:PRUEBA'`, `responsable_id` puesto.
+    `responsables`: "[PRUEBA] Gerente de prueba", tipo cliente, sin correo ni teléfono.
+14. **Director (opcional, otra cuenta).** Compromisos con selector de CSA sin PRUEBA; con
+    "Incluir el CSA de prueba" se ven los de PRUEBA, sin "+ Actividad manual" ni
+    formularios.
+
 **Pruebas unitarias (Karma/Jasmine):**
 
 - Fase 0: `semana.spec.ts` (incluidos los cambios de año), `errores.spec.ts` (una prueba
@@ -748,7 +831,12 @@ ya no se reabren.
 - Fase 1: `rutina.logica.spec.ts` (orden de filas, KPI, casillas, quién escribe, PRUEBA
   fuera del selector del director, validación de formularios y prefijo [PRUEBA]), más
   fechas en hora de México y el builder de lectura con solo `select`.
-- Total: 55 pruebas, todas pasan contra los tipos generados.
+- Ajustes de la fase 1: reabrir (solo hecha, dueño, semana en curso), `csa.spec.ts`
+  (selector y dueño), `formularios.spec.ts` y `actividad.logica.spec.ts` (cuatro
+  elementos, [PRUEBA] en títulos y personas, alta de persona).
+- Fase 2: `compromisos.logica.spec.ts` (días al vencimiento, filtros, KPIs, orden,
+  subtítulo, validación y solo-lo-que-cambió).
+- Total: 76 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta
@@ -826,3 +914,17 @@ rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan
 
 15. **Reabrir una saltada.** La base confirmó hecha → pendiente. ¿También saltada →
     pendiente? Por ahora "Reabrir" solo aparece en instancias hechas.
+
+**De la fase 2 (compromisos construida)**
+
+16. **De dónde salen los proyectos en Compromisos.** El plan decía "lista madre"
+    (`Proyectos`/`Desarrolladores`). Apliqué la misma regla de la decisión 13: solo los
+    proyectos del CSA en su rutina de la semana en curso, opcional, nunca de `PRUEBA`.
+    ¿Así se queda, o Compromisos sí debe ofrecer toda la lista madre?
+17. **Filtro por omisión.** El mockup abre en "Vencidos y por vencer"; la pantalla abre en
+    "Todos" para que nada quede escondido. ¿Cuál prefieres?
+18. **"Esperan conversación".** Lo definí como abiertos cualitativos (sin dato que los
+    verifique) vencidos o que vencen en los próximos 7 días. ¿Es la regla?
+19. **Personas de prueba.** Las personas que crea `PRUEBA` llevan "[PRUEBA]" y se ocultan
+    a los CSAs reales. `responsables` es una tabla global, así que quedan ahí hasta que
+    las limpies junto con las actividades.

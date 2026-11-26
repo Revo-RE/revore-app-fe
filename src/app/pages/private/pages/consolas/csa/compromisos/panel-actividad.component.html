@@ -1,0 +1,92 @@
+<div class="panel">
+  <div class="panel__col">
+    <h3 class="c-label">Compromiso</h3>
+    <p class="panel__titulo">{{ actividad().titulo }}</p>
+    <p class="panel__sub">{{ subtitulo() }}</p>
+    <dl class="c-datos">
+      <dt>Métrica de éxito</dt>
+      <dd>{{ actividad().metrica_exito }}</dd>
+      <dt>Verificación</dt>
+      <dd>{{ actividad().verificacion === 'automatica' ? 'Automática (con el dato)' : 'Manual' }}</dd>
+      <dt>Responsable</dt>
+      <dd>
+        @if (actividad().responsable; as r) {
+          {{ r.nombre }}
+          @if (r.organizacion) {
+            · {{ r.organizacion }}
+          }
+          ({{ etiquetaRol(actividad().responsable_rol) }})
+        } @else {
+          {{ etiquetaRol(actividad().responsable_rol) }}
+        }
+      </dd>
+      @if (actividad().vence; as v) {
+        <dt>Vence</dt>
+        <dd>{{ etiquetaDia(v) }} ({{ v }})</dd>
+      }
+      @if (actividad().evidencia_url; as url) {
+        <dt>Evidencia</dt>
+        <dd><a class="c-liga" [href]="url" target="_blank" rel="noopener noreferrer">Abrir</a></dd>
+      }
+      @if (actividad().detalle; as d) {
+        <dt>Detalle</dt>
+        <dd>{{ d }}</dd>
+      }
+    </dl>
+  </div>
+
+  <div class="panel__col">
+    @if (sePuedeEditar()) {
+      <h3 class="c-label">Actualizar</h3>
+      <div class="panel__fila">
+        <label class="c-campo">
+          <span>Estado</span>
+          <select class="c-input" [(ngModel)]="form.estatus">
+            @for (e of estatusAsignables; track e) {
+              <option [value]="e">{{ etiquetaEstatus(e) }}</option>
+            }
+          </select>
+        </label>
+        <label class="c-campo">
+          <span>Vence</span>
+          <input class="c-input" type="date" [(ngModel)]="form.vence" />
+        </label>
+      </div>
+      <label class="c-campo">
+        <span>Rol del responsable</span>
+        <select class="c-input" [(ngModel)]="form.responsableRol">
+          <option value="" disabled>Elige un rol</option>
+          @for (r of roles; track r.valor) {
+            <option [value]="r.valor">{{ r.etiqueta }}</option>
+          }
+        </select>
+      </label>
+      <app-selector-responsable [(valor)]="responsableId" [esPrueba]="esPrueba()" />
+      <label class="c-campo">
+        <span>Liga de evidencia (opcional)</span>
+        <input class="c-input" type="url" placeholder="https://" [(ngModel)]="form.evidenciaUrl" />
+      </label>
+      <label class="c-campo">
+        <span>Detalle (opcional)</span>
+        <textarea class="c-input" maxlength="2000" [(ngModel)]="form.detalle"></textarea>
+      </label>
+      <p class="panel__ayuda">No pongas ligas a bases de leads ni a datos de compradores.</p>
+      <button type="button" class="c-boton" [disabled]="guardando()" (click)="guardar()">
+        {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+      </button>
+      @if (guardado() && !error()) {
+        <span class="panel__ok" role="status">Guardado.</span>
+      }
+    } @else {
+      <h3 class="c-label">Estado</h3>
+      <p class="panel__texto">{{ etiquetaEstatus(actividad().estatus) }}</p>
+      @if (editable() && actividad().estatus === 'cancelada') {
+        <p class="c-vacio">Las actividades canceladas no se editan desde la consola.</p>
+      }
+    }
+
+    @if (error(); as e) {
+      <div class="panel__error"><app-aviso-error [error]="e" /></div>
+    }
+  </div>
+</div>

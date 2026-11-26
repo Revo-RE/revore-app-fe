@@ -1,0 +1,48 @@
+.panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  padding: 16px 8px 8px;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+
+  &__titulo {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  &__sub {
+    margin: 0 0 14px;
+    font-size: 12px;
+    color: var(--c-acero);
+  }
+
+  &__texto {
+    margin: 0 0 10px;
+    font-size: 14px;
+  }
+
+  &__fila {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  &__ayuda {
+    margin: 0 0 10px;
+    font-size: 12px;
+    color: var(--c-acero);
+  }
+
+  &__ok {
+    margin-left: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c-marino);
+  }
+
+  &__error { margin-top: 14px; }
+}

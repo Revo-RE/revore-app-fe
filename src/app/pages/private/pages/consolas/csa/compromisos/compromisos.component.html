@@ -1,0 +1,160 @@
+<section class="compromisos">
+  <header class="compromisos__cabeza">
+    <div>
+      <h2 class="c-titulo-seccion">Compromisos y actividades</h2>
+      <p class="compromisos__sub">
+        Una sola lista, tres orígenes: la rutina, los checklists de etapa y lo que sale de juntas y análisis.
+        @if (csa(); as c) {
+          · {{ c }}
+        }
+      </p>
+    </div>
+    @if (editable()) {
+      <button type="button" class="c-boton" [disabled]="formNuevaAbierto()" (click)="abrirNueva()">
+        + Actividad manual
+      </button>
+    }
+  </header>
+
+  <app-selector-csa />
+
+  @if (sinCsaNombre()) {
+    <p class="c-nota c-nota--fuerte">
+      <span class="c-nota__tag">Directorio</span>
+      Tu usuario no tiene <strong>csa_nombre</strong> en consola_usuarios, así que no se pueden saber tus
+      compromisos. Pide que lo completen.
+    </p>
+  } @else if (!editable() && csa()) {
+    <p class="c-nota"><span class="c-nota__tag">Solo lectura</span>Estás viendo los compromisos de {{ csa() }}.</p>
+  }
+
+  @if (formNuevaAbierto()) {
+    <h3 class="c-label">Nueva actividad manual</h3>
+    <app-form-actividad
+      [proyectos]="vista.proyectos()"
+      [esPrueba]="esPrueba()"
+      [conDetalle]="true"
+      [guardando]="guardandoNueva()"
+      [error]="errorNueva()"
+      textoGuardar="Crear actividad"
+      (enviar)="crear($event)"
+      (cancelar)="formNuevaAbierto.set(false)"
+    />
+  }
+
+  <div class="c-kpis">
+    <div class="c-kpi">
+      <span class="c-label">Abiertos</span>
+      <strong>{{ resumen().abiertos }}</strong>
+    </div>
+    <div class="c-kpi">
+      <span class="c-label">Vencidos</span>
+      <strong>{{ resumen().vencidos }}</strong>
+    </div>
+    <div class="c-kpi">
+      <span class="c-label">Esperan conversación</span>
+      <strong>{{ resumen().esperanConversacion }}</strong>
+      <small>Cualitativos vencidos o que vencen en {{ diasPorVencer }} días</small>
+    </div>
+  </div>
+
+  <div class="c-chips" role="group" aria-label="Filtros">
+    @for (f of filtros; track f.valor) {
+      <button type="button" class="c-chip" [attr.aria-pressed]="filtro() === f.valor" (click)="elegirFiltro(f.valor)">
+        {{ f.etiqueta }}
+      </button>
+    }
+  </div>
+
+  @if (error(); as e) {
+    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="recargar()" />
+  } @else if (filtro() === 'cerrados' && errorCerradas(); as e) {
+    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="cargarCerradas()" />
+  } @else if ((cargando() && !abiertas().length) || (filtro() === 'cerrados' && cargandoCerradas() && !cerradas().length)) {
+    <p class="c-vacio">Cargando compromisos…</p>
+  } @else if (!visibles().length) {
+    @if (csa()) {
+      <p class="c-vacio">{{ textoVacio() }}</p>
+    }
+  } @else {
+    <table class="c-tabla compromisos__tabla">
+      <thead>
+        <tr>
+          <th>Acción</th>
+          <th>Responsable</th>
+          <th>Vence</th>
+          <th>Métrica de éxito</th>
+          <th>Estado</th>
+          <th><span class="compromisos__oculto">Detalle</span></th>
+        </tr>
+      </thead>
+      @for (a of visibles(); track a.id) {
+        <tbody>
+          <tr>
+            <td>
+              <div class="compromisos__accion">{{ a.titulo }}</div>
+              <div class="compromisos__sub-celda">{{ subtitulo(a) }}</div>
+            </td>
+            <td>
+              @if (a.responsable; as r) {
+                {{ r.nombre }}
+                <div class="compromisos__sub-celda">{{ etiquetaRol(a.responsable_rol) }}{{ r.organizacion ? ' · ' + r.organizacion : '' }}</div>
+              } @else {
+                {{ etiquetaRol(a.responsable_rol) }}
+              }
+            </td>
+            <td class="compromisos__vence">
+              @if (a.vence; as v) {
+                {{ etiquetaDia(v) }}
+                @if (textoVence(a); as t) {
+                  <div class="compromisos__sub-celda" [class.compromisos__vencida]="vencida(a)">{{ t }}</div>
+                }
+              } @else {
+                —
+              }
+            </td>
+            <td class="compromisos__metrica">{{ a.metrica_exito }}</td>
+            <td>
+              <span
+                class="c-pill"
+                [class.c-pill--hecha]="a.estatus === 'cumplida'"
+                [class.c-pill--en-curso]="a.estatus === 'en_proceso'"
+                [class.c-pill--saltada]="a.estatus === 'no_cumplida' || a.estatus === 'cancelada'"
+              >
+                {{ etiquetaEstatus(a.estatus) }}
+              </span>
+            </td>
+            <td class="compromisos__boton">
+              <button
+                type="button"
+                class="c-boton c-boton--secundario c-boton--chico"
+                [attr.aria-expanded]="abierta() === a.id"
+                (click)="alternarPanel(a.id)"
+              >
+                {{ abierta() === a.id ? 'Cerrar' : 'Abrir' }}
+              </button>
+            </td>
+          </tr>
+          @if (abierta() === a.id) {
+            <tr class="compromisos__detalle">
+              <td colspan="6">
+                <app-panel-actividad [actividad]="a" [editable]="editable()" [esPrueba]="esPrueba()" (cambio)="reemplazar($event)" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      }
+    </table>
+
+    @if (filtro() === 'cerrados' && hayMasCerradas()) {
+      <button
+        type="button"
+        class="c-boton c-boton--secundario compromisos__mas"
+        [disabled]="cargandoCerradas()"
+        (click)="cargarCerradas()"
+      >
+        {{ cargandoCerradas() ? 'Cargando…' : 'Cargar más' }}
+      </button>
+    }
+  }
+</section>

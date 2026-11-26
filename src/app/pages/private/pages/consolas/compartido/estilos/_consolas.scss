@@ -139,6 +139,45 @@
 
     &--hecha { background: var(--c-marino); border-color: var(--c-marino); color: #fff; }
     &--saltada { background: var(--c-fondo); border-color: var(--c-acero); color: var(--c-texto-2); }
+    &--en-curso { background: var(--c-fondo); border-color: var(--c-marino); color: var(--c-marino); }
+  }
+
+  // Tira de KPIs.
+  .c-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin: 4px 0 16px;
+  }
+
+  .c-kpi {
+    border: 1px solid var(--c-borde);
+    border-radius: 8px;
+    padding: 12px 16px;
+
+    .c-label { margin: 0; }
+    strong { display: block; font-size: 24px; font-weight: 800; }
+    small { font-size: 11px; color: var(--c-acero); }
+  }
+
+  // Filtros.
+  .c-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .c-chip {
+    font: 600 12px "Inter", sans-serif;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--c-niebla);
+    background: var(--c-fondo);
+    color: var(--c-texto-2);
+    cursor: pointer;
+
+    &[aria-pressed='true'] { background: var(--c-marino); border-color: var(--c-marino); color: #fff; }
   }
 
   .c-campo {
