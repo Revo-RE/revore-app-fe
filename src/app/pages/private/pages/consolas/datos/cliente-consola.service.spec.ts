@@ -12,10 +12,20 @@ const sinProhibidos: [Prohibidos] extends [never] ? true : false = true;
 type Permitidos = Extract<keyof Builder, 'select' | 'insert' | 'update'>;
 const conPermitidos: [Exclude<'select' | 'insert' | 'update', Permitidos>] extends [never] ? true : false = true;
 
+// ─── …y el de lectura solo tiene select ───
+type Lectura = ReturnType<ClienteConsolaService['lectura']>;
+const soloSelect: [Exclude<keyof Lectura, 'select'>] extends [never] ? true : false = true;
+const conSelect: 'select' extends keyof Lectura ? true : false = true;
+
 describe('consolas · capa de datos', () => {
   it('el builder de consola no expone delete ni upsert (revisado al compilar)', () => {
     expect(sinProhibidos).toBeTrue();
     expect(conPermitidos).toBeTrue();
+  });
+
+  it('el builder de lectura solo expone select (revisado al compilar)', () => {
+    expect(soloSelect).toBeTrue();
+    expect(conSelect).toBeTrue();
   });
 
   describe('leer', () => {

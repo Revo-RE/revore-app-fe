@@ -14,11 +14,30 @@ export class UsuariosRepo {
    */
   async miPerfil(usuarioId: string): Promise<Resultado<PerfilConsola | null>> {
     const r = await leer(
-      this.cliente.tabla('consola_usuarios').select(COLUMNAS_PERFIL).eq('id', usuarioId).maybeSingle(),
+      this.cliente.lectura('consola_usuarios').select(COLUMNAS_PERFIL).eq('id', usuarioId).maybeSingle(),
     );
     if (!r.ok) return r;
     const fila = r.datos;
     if (!fila || !esRolConsola(fila.rol)) return exito(null);
     return exito({ ...fila, rol: fila.rol });
+  }
+
+  /**
+   * Los `csa_nombre` de los CSAs activos, en orden alfabético. Solo el director
+   * ve todas las filas del directorio; un CSA recibe solo la suya.
+   */
+  async csasActivos(): Promise<Resultado<string[]>> {
+    const r = await leer(
+      this.cliente
+        .lectura('consola_usuarios')
+        .select('csa_nombre')
+        .eq('rol', 'csa')
+        .eq('activo', true)
+        .not('csa_nombre', 'is', null)
+        .order('csa_nombre'),
+    );
+    if (!r.ok) return r;
+    const nombres = r.datos.map(f => f.csa_nombre).filter((n): n is string => !!n);
+    return exito([...new Set(nombres)]);
   }
 }

@@ -8,10 +8,7 @@ export interface ItemNav {
   exacto?: boolean;
 }
 
-/**
- * Pestañas de la consola, en el orden del mockup. Cada fase agrega las suyas.
- * La barra solo se muestra cuando hay más de una pestaña.
- */
+/** Pestañas de la consola, en el orden del mockup. Cada fase agrega las suyas. */
 export const NAV_CONSOLA: readonly ItemNav[] = [
-  { etiqueta: 'Inicio', ruta: RUTA_CONSOLAS, roles: ['csa', 'director'], exacto: true },
+  { etiqueta: 'Rutina', ruta: `${RUTA_CONSOLAS}/csa/rutina`, roles: ['csa', 'director'] },
 ];

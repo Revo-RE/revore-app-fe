@@ -19,8 +19,14 @@ import { exito, fallo, type Resultado } from '../nucleo/resultado';
 // Las listas crecen con cada fase, cuando la pantalla que las usa existe.
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** Tablas de consola que se leen y escriben (sin borrar). */
-export type TablaConsola = 'consola_usuarios';
+/** Tablas de consola que la app escribe (insert y update; nunca delete). */
+export type TablaConsola = 'rutina_instancias' | 'actividades';
+
+/**
+ * Tablas que la app solo lee: catálogos del estándar, el directorio (en v1 las
+ * altas las hace Axel) y lo que todavía no tiene pantalla que lo escriba.
+ */
+export type TablaLectura = 'consola_usuarios' | 'rutina_catalogo' | 'escalamientos';
 
 /** Funciones de la base que la app puede llamar. */
 export type FuncionConsola = 'consolas_semana_actual';
@@ -30,7 +36,14 @@ type Esquema = Database['public'];
 /** El query builder sin `delete` ni `upsert`. */
 export type SinBorrar<Q> = Omit<Q, 'delete' | 'upsert'>;
 
+/** El query builder con solo `select`. */
+export type SoloLectura<Q> = Pick<Q, Extract<keyof Q, 'select'>>;
+
 function sinBorrar<Q extends object>(consulta: Q): SinBorrar<Q> {
+  return consulta;
+}
+
+function soloLectura<Q extends object>(consulta: Q): SoloLectura<Q> {
   return consulta;
 }
 
@@ -41,6 +54,11 @@ export class ClienteConsolaService {
   /** Consulta sobre una tabla de consola: select, insert y update. */
   tabla<T extends TablaConsola>(nombre: T) {
     return sinBorrar(this.db.from(nombre));
+  }
+
+  /** Consulta de solo lectura (select). */
+  lectura<T extends TablaConsola | TablaLectura>(nombre: T) {
+    return soloLectura(this.db.from(nombre));
   }
 
   /** Llamada a una función de la lista blanca. */

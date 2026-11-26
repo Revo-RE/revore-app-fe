@@ -1,6 +1,9 @@
 import {
   compararSemanas,
+  etiquetaDia,
+  etiquetaMomento,
   etiquetaRango,
+  fechaEnMexico,
   parsearSemana,
   rangoDe,
   semanaAnterior,
@@ -62,6 +65,18 @@ describe('consolas · semana', () => {
     expect(compararSemanas('2026-S09', '2026-S10')).toBe(-1);
     expect(compararSemanas('2027-S01', '2026-S53')).toBe(1);
     expect(compararSemanas('2026-S48', '2026-S48')).toBe(0);
+  });
+
+  it('da la fecha en la hora del centro de México', () => {
+    expect(fechaEnMexico(new Date('2026-11-26T05:00:00Z'))).toBe('2026-11-25'); // 23:00 del 25
+    expect(fechaEnMexico(new Date('2026-11-26T06:00:00Z'))).toBe('2026-11-26');
+  });
+
+  it('arma etiquetas de día y de momento', () => {
+    expect(etiquetaDia('2026-11-23')).toBe('lun 23');
+    expect(etiquetaDia('2026-11-29')).toBe('dom 29');
+    expect(etiquetaMomento('2026-11-25T18:05:00Z')).toBe('mié 25, 12:05');
+    expect(etiquetaMomento('no-es-fecha')).toBe('');
   });
 
   it('arma la etiqueta del rango', () => {

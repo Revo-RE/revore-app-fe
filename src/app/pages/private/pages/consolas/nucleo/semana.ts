@@ -94,6 +94,38 @@ export function compararSemanas(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+const DIAS_SEMANA = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+const ZONA_MEXICO = 'America/Mexico_City';
+
+/** Fecha de calendario ('YYYY-MM-DD') de un instante, en la hora del centro de México. */
+export function fechaEnMexico(instante: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: ZONA_MEXICO,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(instante);
+}
+
+/** Ej. '2026-11-23' → 'lun 23'. */
+export function etiquetaDia(fecha: string): string {
+  const ms = aUTC(fecha);
+  return `${DIAS_SEMANA[diaISO(ms)]} ${new Date(ms).getUTCDate()}`;
+}
+
+/** Ej. '2026-11-25T18:05:00Z' → 'mié 25, 12:05' (hora del centro de México). */
+export function etiquetaMomento(iso: string): string {
+  const instante = new Date(iso);
+  if (isNaN(instante.getTime())) return '';
+  const hora = new Intl.DateTimeFormat('es-MX', {
+    timeZone: ZONA_MEXICO,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(instante);
+  return `${etiquetaDia(fechaEnMexico(instante))}, ${hora}`;
+}
+
 /** Ej. '23–29 nov 2026', '26 oct – 1 nov 2026', '28 dic 2026 – 3 ene 2027'. */
 export function etiquetaRango(semana: string): string {
   const { lunes, domingo } = rangoDe(semana);

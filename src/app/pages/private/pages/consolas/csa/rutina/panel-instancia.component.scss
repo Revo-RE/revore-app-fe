@@ -1,0 +1,81 @@
+.panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  padding: 16px 8px 8px;
+
+  @media (max-width: 900px) {
+    grid-template-columns: 1fr;
+  }
+
+  &__col > .c-label { margin-top: 0; }
+
+  &__texto {
+    margin: 0 0 14px;
+    font-size: 14px;
+  }
+
+  &__datos { margin-bottom: 18px; }
+
+  &__lista {
+    list-style: none;
+    margin: 0 0 14px;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    font-size: 13px;
+
+    li {
+      border-bottom: 1px solid var(--c-borde);
+      padding-bottom: 8px;
+    }
+
+    span {
+      display: block;
+      color: var(--c-acero);
+    }
+  }
+
+  &__form {
+    border: 1px solid var(--c-borde);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+
+  &__fila {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  &__acciones {
+    display: flex;
+    gap: 10px;
+  }
+
+  &__modos {
+    display: flex;
+    gap: 18px;
+    margin-bottom: 12px;
+    font-size: 14px;
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+  }
+
+  &__ayuda {
+    display: block;
+    margin: 0 0 10px;
+    font-size: 12px;
+    color: var(--c-acero);
+  }
+
+  &__separado { margin-top: 24px; }
+
+  &__error { margin-top: 14px; }
+}

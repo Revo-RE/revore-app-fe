@@ -23,3 +23,5 @@ logs/
 .reference/
 # Material de referencia local (prototipo Revo OS y specs de las consolas)
 referencia/
+# Estado local del CLI de Supabase (proyecto enlazado). Las migraciones sí van al repo.
+supabase/.temp/

@@ -1,7 +1,11 @@
 import type { Database } from './supabase.types';
 
+type Tablas = Database['public']['Tables'];
+
 /** Filas tal como las genera Supabase. Las pantallas usan estos tipos, no modelos escritos a mano. */
-export type Fila<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Row'];
+export type Fila<T extends keyof Tablas> = Tablas[T]['Row'];
+export type Alta<T extends keyof Tablas> = Tablas[T]['Insert'];
+export type Cambios<T extends keyof Tablas> = Tablas[T]['Update'];
 
 /** Roles de `consola_usuarios` (CHECK de la tabla). */
 export const ROLES_CONSOLA = ['director', 'csa', 'cliente'] as const;

@@ -30,7 +30,7 @@
     </div>
   }
 
-  @if (nav().length > 1) {
+  @if (nav().length) {
     <nav class="consola__nav" aria-label="Pantallas de la consola">
       @for (item of nav(); track item.ruta) {
         <a

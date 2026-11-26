@@ -24,7 +24,7 @@ export type TipoError =
   | 'desconocido';
 
 /** Campo del formulario que la pantalla debe enfocar o abrir. */
-export type CampoError = 'evidencia' | 'actividad' | 'motivo' | 'resolucion';
+export type CampoError = 'evidencia' | 'actividad' | 'justificacion' | 'motivo' | 'resolucion';
 
 export interface ErrorConsola {
   tipo: TipoError;

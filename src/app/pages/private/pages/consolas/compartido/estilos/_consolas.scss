@@ -101,6 +101,71 @@
     .c-boton { margin-top: 12px; }
   }
 
+  .c-boton--chico { padding: 5px 10px; font-size: 12px; }
+
+  // Nota informativa (no es error). La variante fuerte, para escalamientos.
+  .c-nota {
+    background: var(--c-panel);
+    border-left: 3px solid var(--c-niebla);
+    border-radius: 0 6px 6px 0;
+    padding: 10px 16px;
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: var(--c-texto-2);
+
+    &__tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--c-marino);
+      margin-right: 8px;
+    }
+
+    &--fuerte { border-left-color: var(--c-marino); color: var(--c-marino-oscuro); }
+  }
+
+  // Estados. Sin verde/ámbar/rojo: esos colores siguen pendientes de aprobación.
+  .c-pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--c-borde);
+    background: var(--c-panel);
+    color: var(--c-acero);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &--hecha { background: var(--c-marino); border-color: var(--c-marino); color: #fff; }
+    &--saltada { background: var(--c-fondo); border-color: var(--c-acero); color: var(--c-texto-2); }
+  }
+
+  .c-campo {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 10px;
+
+    > span { font-size: 12px; font-weight: 600; color: var(--c-acero); }
+  }
+
+  .c-input {
+    box-sizing: border-box;
+    width: 100%;
+    font: 14px "Inter", sans-serif;
+    color: var(--c-marino-oscuro);
+    background: var(--c-fondo);
+    border: 1px solid var(--c-niebla);
+    border-radius: 6px;
+    padding: 8px 10px;
+
+    &:focus { outline: 2px solid var(--c-marino); outline-offset: -1px; }
+  }
+
+  textarea.c-input { min-height: 64px; resize: vertical; }
+
+  .c-liga { color: var(--c-marino); font-weight: 600; }
+
   // Tablas: encabezado marino, filas alternas y solo bordes horizontales.
   .c-tabla {
     width: 100%;

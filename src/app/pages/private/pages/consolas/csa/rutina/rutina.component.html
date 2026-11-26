@@ -1,0 +1,216 @@
+<section class="rutina">
+  <header class="rutina__cabeza">
+    <div>
+      <h2 class="c-titulo-seccion">Rutina de la semana</h2>
+      @if (semana(); as s) {
+        <p class="rutina__sub">
+          Semana <strong>{{ s }}</strong> · {{ rango() }}
+          @if (csa(); as c) {
+            · {{ c }}
+          }
+        </p>
+      }
+      <div class="rutina__semanas">
+        <button type="button" class="c-boton c-boton--secundario c-boton--chico" [disabled]="!semana()" (click)="irASemana(-1)">
+          ‹ Anterior
+        </button>
+        <button
+          type="button"
+          class="c-boton c-boton--secundario c-boton--chico"
+          [disabled]="esSemanaActual() || !semanaActual()"
+          (click)="irASemanaActual()"
+        >
+          Semana en curso
+        </button>
+        <button type="button" class="c-boton c-boton--secundario c-boton--chico" [disabled]="!semana()" (click)="irASemana(1)">
+          Siguiente ›
+        </button>
+      </div>
+    </div>
+
+    @if (filas().length) {
+      <div class="rutina__kpi">
+        <span class="c-label">Cumplimiento</span>
+        <div class="rutina__kpi-valor">
+          <strong>{{ resumen().cumplimiento }}%</strong>
+          <span class="rutina__barra" aria-hidden="true"><span [style.width.%]="resumen().cumplimiento"></span></span>
+        </div>
+        <span class="rutina__kpi-detalle">
+          {{ resumen().hechas }} de {{ resumen().total }} hechas · {{ resumen().saltadas }} saltadas · «sin hallazgos»:
+          {{ resumen().sinHallazgos }}
+        </span>
+      </div>
+    }
+  </header>
+
+  @if (esDirector()) {
+    <div class="rutina__director">
+      <label class="c-campo">
+        <span>CSA</span>
+        <select class="c-input" [value]="csa() ?? ''" (change)="elegirCsa($any($event.target).value)">
+          @for (n of csasEnLista(); track n) {
+            <option [value]="n" [selected]="n === csa()">{{ n }}</option>
+          }
+        </select>
+      </label>
+      <label class="rutina__check">
+        <input
+          type="checkbox"
+          [checked]="incluirPrueba() || csa() === 'PRUEBA'"
+          (change)="alternarPrueba($any($event.target).checked)"
+        />
+        Incluir el CSA de prueba
+      </label>
+    </div>
+    @if (errorCsas(); as e) {
+      <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="cargarCsas()" />
+    }
+  }
+
+  @if (errorSemana(); as e) {
+    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="recargar()" />
+  }
+
+  @if (sinCsaNombre()) {
+    <p class="c-nota c-nota--fuerte">
+      <span class="c-nota__tag">Directorio</span>
+      Tu usuario no tiene <strong>csa_nombre</strong> en consola_usuarios, así que no se puede saber cuál es tu
+      rutina. Pide que lo completen.
+    </p>
+  }
+
+  @if (soloLectura(); as motivo) {
+    @if (!sinCsaNombre()) {
+      <p class="c-nota"><span class="c-nota__tag">Solo lectura</span>{{ textoSoloLectura(motivo) }}</p>
+    }
+  }
+
+  @for (e of escalamientos(); track e.id) {
+    <p class="c-nota c-nota--fuerte">
+      <span class="c-nota__tag">Escalamiento</span>
+      <strong>{{ e.proyecto_nombre }}</strong> — {{ e.descripcion }}
+      @if (e.estatus === 'en_sesion') {
+        (en sesión)
+      }
+    </p>
+  }
+
+  <p class="c-nota">
+    <span class="c-nota__tag">Candado</span>
+    «Hecha» exige evidencia: la liga del reporte o la minuta y al menos una actividad derivada, o «sin hallazgos» con
+    justificación. El uso de «sin hallazgos» se cuenta y lo ve el director.
+  </p>
+
+  @if (errorDias(); as e) {
+    <app-aviso-error [error]="e" />
+  }
+
+  @if (error(); as e) {
+    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="recargar()" />
+  } @else if (cargando() && !filas().length) {
+    <p class="c-vacio">Cargando la rutina…</p>
+  } @else if (!filas().length) {
+    @if (semana() && csa()) {
+      <p class="c-vacio">{{ textoVacio() }}</p>
+    }
+  } @else {
+    <table class="c-tabla rutina__tabla">
+      <thead>
+        <tr>
+          <th>Instancia</th>
+          <th>Unidad</th>
+          <th>Día</th>
+          <th>Estado</th>
+          <th>Evidencia</th>
+          <th><span class="rutina__oculto">Detalle</span></th>
+        </tr>
+      </thead>
+      @for (f of filas(); track f.instancia.id) {
+        <tbody>
+          <tr>
+            <td class="rutina__nombre">{{ f.catalogo?.nombre ?? 'Instancia' }}</td>
+            <td>
+              {{ unidad(f).titulo }}
+              @if (unidad(f).sub; as sub) {
+                <div class="rutina__sub-celda">{{ sub }}</div>
+              }
+            </td>
+            <td>
+              @if (esDiaria(f)) {
+                <div class="rutina__dias" role="group" [attr.aria-label]="'Días de ' + (f.catalogo?.nombre ?? 'la rutina')">
+                  @for (l of letras; track l) {
+                    <button
+                      type="button"
+                      class="rutina__dia"
+                      [class.rutina__dia--hecho]="dias(f)[l]"
+                      [class.rutina__dia--hoy]="l === letraHoy()"
+                      [attr.aria-pressed]="dias(f)[l]"
+                      [disabled]="!puedeMarcarDias(f)"
+                      (click)="alternarDia(f, l)"
+                    >
+                      {{ l }}
+                    </button>
+                  }
+                </div>
+              } @else {
+                {{ dia(f) }}
+              }
+            </td>
+            <td>
+              <span class="c-pill" [class.c-pill--hecha]="estatus(f) === 'hecha'" [class.c-pill--saltada]="estatus(f) === 'saltada'">
+                {{ etiquetaEstatus(f) }}
+              </span>
+            </td>
+            <td class="rutina__evidencia">
+              @switch (estatus(f)) {
+                @case ('hecha') {
+                  @if (f.instancia.sin_hallazgos) {
+                    Sin hallazgos
+                  } @else if (f.instancia.evidencia_url; as url) {
+                    <a class="c-liga" [href]="url" target="_blank" rel="noopener noreferrer">Evidencia</a>
+                  }
+                  · {{ f.derivadas.length }} {{ f.derivadas.length === 1 ? 'actividad' : 'actividades' }}
+                }
+                @case ('saltada') {
+                  {{ f.instancia.motivo_salto }}
+                }
+                @default {
+                  @if (f.derivadas.length) {
+                    {{ f.derivadas.length }} {{ f.derivadas.length === 1 ? 'actividad derivada' : 'actividades derivadas' }}
+                  } @else {
+                    —
+                  }
+                }
+              }
+            </td>
+            <td class="rutina__accion">
+              <button
+                type="button"
+                class="c-boton c-boton--secundario c-boton--chico"
+                [attr.aria-expanded]="abierta() === f.instancia.id"
+                (click)="alternarPanel(f.instancia.id)"
+              >
+                {{ abierta() === f.instancia.id ? 'Cerrar' : 'Abrir' }}
+              </button>
+            </td>
+          </tr>
+          @if (abierta() === f.instancia.id) {
+            <tr class="rutina__detalle">
+              <td colspan="6">
+                <app-panel-instancia
+                  [fila]="f"
+                  [editable]="!soloLectura()"
+                  [esPrueba]="esPrueba()"
+                  [creadoPor]="creadoPor()"
+                  (cambio)="reemplazar($event)"
+                  (nuevaDerivada)="agregarDerivada($event)"
+                  (recargar)="recargar()"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      }
+    </table>
+  }
+</section>

@@ -1,7 +1,8 @@
 # Plan: Consolas del CSA y del Director en la plataforma
 
-**Estado:** aprobado con las decisiones del 25 nov 2026 (§0). La fase 0 está construida en
-la rama `consolas`, sin push, en revisión. · **Rama:** `consolas`
+**Estado:** aprobado con las decisiones del 25 y 26 nov 2026 (§0). Fase 0 aprobada y
+probada. Fase 1 (rutina del CSA) construida en la rama `consolas`, sin push, en revisión.
+· **Rama:** `consolas`
 
 **Qué es esto:** el plan para construir las consolas del CSA y del Director como un
 módulo nuevo de esta app Angular. Las consolas leen y escriben los cajones que ya están
@@ -52,7 +53,16 @@ la marca y la idea de la pantalla de usuarios.
 | 15 | Todo lo que quedó fuera de v1 se queda fuera. | §3.2. |
 | 16 | Se prueba en producción con un CSA dedicado (`csa_nombre = 'PRUEBA'`). Nunca se crean ni modifican filas de CSAs reales al probar. Las actividades de prueba empiezan con "[PRUEBA]". Hay un aviso visible "PRUEBA". | Aviso en el shell (hecho en la fase 0); prefijo en la fase 2; §6. |
 | 17 | `referencia/` va a `.gitignore`. | Hecho en la fase 0. |
-| — | Los tipos de la base salen de `supabase gen types`, no de modelos escritos a mano. | §3.4. |
+| — | Los tipos de la base salen de `supabase gen types`, no de modelos escritos a mano. | §3.4. Archivo generado en `nucleo/supabase.types.ts` desde el 26 nov. |
+
+**26 nov 2026:**
+
+| Decisión | Efecto en el plan |
+|---|---|
+| Fase 0 aprobada y probada con login real (rol, semana y aviso PRUEBA). | — |
+| El CSA de prueba es la cuenta de Axel (axel@revore.mx), por ahora con `rol = 'csa'` y `csa_nombre = 'PRUEBA'`. El generador le da solo sus 3 filas de cartera por semana (`apertura-semanal`, `rutina-diaria`, `sesion-director`), sin cliente ni proyecto. | Las pruebas de la fase 1 usan esas 3 filas (§6). |
+| Las filas permanentes de `PRUEBA` se aceptan; Axel las limpia en la base. | — |
+| Las vistas y estadísticas del director excluyen `csa_nombre = 'PRUEBA'` por omisión. | Selector de CSA del director sin `PRUEBA`, salvo la casilla "Incluir el CSA de prueba" (§3.3). |
 
 ---
 
@@ -114,7 +124,8 @@ la marca y la idea de la pantalla de usuarios.
 | Sales Tools · Configuración | `sales-tools/configuracion` | `Metas` y `Origenes` con alta, cambio y borrado; lee `Desarrolladores`, `Proyectos`, `Categorias`, `Referencias_plataformas` (sesión) |
 | Alertas | `alertas/*` | `alerts`, `alert_executions`, `Proyectos` (sesión); ejecutar va por el backend |
 | IA, Marketing, Product definition, Inventario | varias | backend con service role |
-| **Consolas (fase 0)** | `consolas` | `consola_usuarios` (fila propia) y `rpc('consolas_semana_actual')` (sesión) |
+| **Consolas · acceso (fase 0)** | `consolas` | `consola_usuarios` (fila propia) y `rpc('consolas_semana_actual')` (sesión) |
+| **Consolas · Rutina (fase 1)** | `consolas/csa/rutina` | lee `rutina_instancias`, `rutina_catalogo`, `escalamientos` y `consola_usuarios` (director: lista de CSAs); actualiza `rutina_instancias` e inserta en `actividades` (sesión) |
 
 **Metas (Sales Tools · Configuración):** usa la sesión del usuario. `updateMeta` y
 `deleteMeta` piden `.select('id')` y tratan 0 filas como error, porque RLS bloquea sin
@@ -199,13 +210,12 @@ llave maestra, no se sabe cuál es; el sellado ya impide que edite semanas pasad
 
 ```
 src/app/pages/private/pages/consolas/
-├── consolas.routes.ts                  [0] carga perezosa, shell, guard
+├── consolas.routes.ts                  [0] carga perezosa, shell, guard; '' → csa/rutina
 ├── shell/                              [0] encabezado, aviso PRUEBA, pestañas, estilos
 │   └── navegacion.ts                   [0] pestañas por rol; cada fase agrega las suyas
-├── inicio/                             [0] confirma acceso; desde la fase 1 redirige
 ├── sin-acceso/                         [0] motivos: sin sesión, sin alta, inactivo, cliente, error
 ├── nucleo/
-│   ├── supabase.types.ts               [0] PROVISIONAL → salida de `supabase gen types`
+│   ├── supabase.types.ts               [0] salida de `supabase gen types` (generado, no se edita)
 │   ├── tipos.ts                        [0] Fila<'tabla'>, roles, perfil, constantes PRUEBA
 │   ├── sesion-consola.service.ts       [0] perfil y semana en curso como signals
 │   ├── guards.ts                       [0] consolaSesionGuard, consolaRolGuard
@@ -215,19 +225,21 @@ src/app/pages/private/pages/consolas/
 │   └── semana.ts (+ spec)              [0] semanas ISO para mostrar y navegar
 ├── datos/
 │   ├── cliente-consola.service.ts (+ spec) [0] lista blanca, sin delete/upsert, helpers
-│   ├── usuarios.repo.ts                [0] fila propia (y lista, en la fase 6)
+│   ├── usuarios.repo.ts                [0] fila propia; [1] CSAs activos (director)
 │   ├── calendario.repo.ts              [0] semana en curso por RPC
-│   ├── rutina.repo.ts                  fase 1
-│   ├── actividades.repo.ts             fase 2
+│   ├── rutina.repo.ts                  [1] catálogo, instancias, hecha, saltada, casillas
+│   ├── actividades.repo.ts             [1] derivadas de una instancia; fase 2 lo amplía
+│   ├── escalamientos.repo.ts           [1] vivos de un CSA (lectura); fase 5 escribe
 │   ├── semaforo.repo.ts                fase 3
 │   ├── expedientes.repo.ts             fase 3
 │   ├── catalogos.repo.ts               fase 4
-│   ├── escalamientos.repo.ts           fase 5
 │   └── listas-madre.repo.ts            fase 2 (Desarrolladores y Proyectos, solo lectura)
 ├── compartido/
 │   ├── aviso-error/                    [0] aviso en línea
-│   └── estilos/_consolas.scss          [0] tokens y clases de marca
-├── csa/        rutina/ compromisos/ semaforo/ portafolio/ cliente/ plantillas/ estadisticas/
+│   └── estilos/_consolas.scss          [0] tokens y clases de marca; [1] notas, estados, campos
+├── csa/
+│   ├── rutina/                         [1] pantalla, panel de instancia, lógica (+ spec)
+│   └── compromisos/ semaforo/ portafolio/ cliente/ plantillas/ estadisticas/
 ├── director/   portafolio/ escalamientos/
 └── configuracion/
 ```
@@ -238,7 +250,7 @@ Todas cuelgan de `/dashboard/consolas`:
 
 | # | Ruta | Pantalla | Mockup | Roles | Fase |
 |---|---|---|---|---|---|
-| — | `''` | Inicio. Fase 0: confirma acceso. Desde la fase 1 manda al CSA a `csa/rutina` y al director a `director/portafolio` (o a `csa/rutina` mientras no exista) | — | csa, director | 0 |
+| — | `''` | Redirige a `csa/rutina` (los dos roles). Cuando exista `director/portafolio` (fase 5), el director irá ahí | — | csa, director | 1 |
 | — | `sin-acceso` | Para quien no tiene sesión de Supabase o fila activa | — | fuera del guard | 0 |
 | 1 | `csa/rutina` | Rutina de la semana | CSA 04 | csa, director | 1 |
 | 2 | `csa/compromisos` | Compromisos y actividades | CSA 03 | csa, director | 2 |
@@ -301,6 +313,9 @@ los triggers.
   filtro por CSA es de pantalla, no de seguridad (pregunta 5).
 - **CSA de prueba:** si `csa_nombre = 'PRUEBA'`, el shell muestra un aviso fijo "PRUEBA"
   bajo el encabezado.
+- **El director no ve a `PRUEBA` por omisión:** en selectores de CSA, vistas y
+  estadísticas del director se excluye `csa_nombre = 'PRUEBA'`, salvo que marque "Incluir
+  el CSA de prueba".
 
 ### 3.4 Capa de acceso a datos
 
@@ -309,13 +324,17 @@ Construida en la fase 0 (`datos/cliente-consola.service.ts`):
 1. **Un solo cliente:** `inject(SupabaseService).db`, tipado con los tipos generados.
    - No se crea ningún otro `createClient` ni se agregan llaves a `environment`.
    - Ningún dato de consola pasa por el backend.
-2. **Listas blancas:** `tabla(nombre: TablaConsola)` y `funcion(nombre: FuncionConsola)`.
-   Nombrar otra tabla o función no compila. Las listas crecen con cada fase, cuando la
-   pantalla que las usa existe. Hoy: `consola_usuarios` y `consolas_semana_actual`. Las
-   tablas madre (`Desarrolladores`, `Proyectos`) entrarán con un método aparte de solo
-   lectura.
+2. **Listas blancas:** nombrar otra tabla o función no compila. Las listas crecen con
+   cada fase, cuando la pantalla que las usa existe. Después de la fase 1:
+   - `tabla(nombre: TablaConsola)` (select, insert y update): `rutina_instancias`,
+     `actividades`.
+   - `lectura(nombre: TablaLectura)` (solo select): `consola_usuarios`,
+     `rutina_catalogo`, `escalamientos`. Aquí van los catálogos, el directorio y lo que
+     todavía no tiene pantalla que lo escriba. Las tablas madre (`Desarrolladores`,
+     `Proyectos`) entrarán aquí en la fase 2.
+   - `funcion(nombre: FuncionConsola)`: `consolas_semana_actual`.
 3. **Sin borrar ni upsert:** `tabla()` regresa el query builder sin `delete` ni `upsert`
-   (`Omit` en el tipo). Una prueba lo revisa al compilar.
+   y `lectura()` uno con solo `select`. Una prueba lo revisa al compilar.
 4. **Columnas explícitas:** cada `select` nombra sus columnas, sin `*`.
 5. **Escrituras sin optimismo:** la pantalla manda el cambio, espera la fila que regresa
    la base y pinta esa fila.
@@ -326,9 +345,10 @@ Construida en la fase 0 (`datos/cliente-consola.service.ts`):
    `Resultado<T> = { ok: true; datos: T } | { ok: false; error: ErrorConsola }`. Las
    pantallas nunca ven un `PostgrestError` crudo, y las excepciones de red tampoco se
    escapan.
-8. **Tipos:** salen de `supabase gen types` en `nucleo/supabase.types.ts`; las pantallas
-   usan `Fila<'tabla'>`. Hoy ese archivo es un sustituto provisional con la misma forma,
-   que cubre solo lo que usa la fase 0. Se reemplaza completo con:
+8. **Tipos:** salen de `supabase gen types` en `nucleo/supabase.types.ts` (generado, no se
+   edita a mano); las pantallas usan `Fila<'tabla'>`, `Alta<'tabla'>` y
+   `Cambios<'tabla'>`. Los `select` usan un solo literal de columnas para que supabase-js
+   infiera el tipo de la fila. Para regenerar:
 
    ```
    npx supabase gen types typescript --project-id xujscamqorwckpqamnie --schema public > src/app/pages/private/pages/consolas/nucleo/supabase.types.ts
@@ -341,14 +361,18 @@ Construida en la fase 0 (`datos/cliente-consola.service.ts`):
 11. **Agregados** (cumplimiento, rachas, portafolio): en el navegador, porque son pocas
     filas. Si existen las vistas `v_*` con `security_invoker`, se usan esas (pregunta 8).
 
-Forma de los métodos de la fase 1, en `rutina.repo.ts`:
+Métodos de la fase 1, en `rutina.repo.ts`:
 
 ```ts
+catalogo(): Promise<Resultado<CatalogoRutina[]>>
 instanciasDeSemana(semana: string, csaNombre: string): Promise<Resultado<InstanciaRutina[]>>
-marcarHecha(id: string, ev: { evidenciaUrl?: string; sinHallazgos?: boolean; justificacion?: string }): Promise<Resultado<InstanciaRutina>>
+marcarHecha(id: string, cierre: { evidenciaUrl?: string; sinHallazgos: boolean; justificacion?: string }): Promise<Resultado<InstanciaRutina>>
 saltar(id: string, motivo: string): Promise<Resultado<InstanciaRutina>>
-marcarDia(id: string, dias: DiasRutina): Promise<Resultado<InstanciaRutina>>
+marcarDias(id: string, dias: Record<string, boolean>): Promise<Resultado<InstanciaRutina>>
 ```
+
+`marcarHecha` solo manda los campos que trae el cierre: no borra una evidencia o
+justificación que ya estuviera guardada.
 
 ### 3.5 Errores de la base
 
@@ -380,8 +404,11 @@ detalle técnico.
   formulario que falló, con fondo `#F7F8FA` y borde izquierdo marino de 3px. No se usa
   un toast para errores; el toast queda solo para confirmar éxitos.
 - **Prevención:** la UI deshabilita lo que sabe que va a fallar (editar una semana pasada,
-  marcar hecha sin evidencia). Esa validación nunca reemplaza al trigger: si no coinciden,
-  gana la base y se muestra su error.
+  marcar hecha sin liga ni «sin hallazgos», saltar sin motivo). Esa validación nunca
+  reemplaza al trigger: si no coinciden, gana la base y se muestra su error.
+- **Lo que la UI no adelanta:** la regla de "al menos una actividad derivada" cruza tablas
+  y la juzga el trigger. La pantalla avisa cuántas derivadas hay, pero deja enviar; si
+  falta, se ve el error `candado` de la base y se abre el formulario de la actividad.
 
 ### 3.6 Semanas y fechas
 
@@ -454,30 +481,43 @@ detalle técnico.
 
 ### Consola del CSA
 
-**1. Rutina de la semana (mockup 04) · fase 1**
+**1. Rutina de la semana (mockup 04) · fase 1, construida**
 
 - **Lee:**
   - `rutina_instancias` de la semana y del CSA: filas por cartera, por cliente y por
-    proyecto, agrupadas en ese orden.
-  - Su `rutina_catalogo` con `rol = 'csa'`: nombre, cadencia, unidad, día sugerido,
-    `requiere_evidencia` y orden.
-  - El conteo de `actividades` por `instancia_id`.
-  - Los `escalamientos` vivos del CSA, para el aviso de arriba.
-- **Escribe:**
+    proyecto, en ese orden y luego por el orden del catálogo.
+  - `rutina_catalogo` completo (es chico): nombre, cadencia, unidad, día sugerido,
+    `requiere_evidencia`, orden y notas.
+  - Las `actividades` con `instancia_id` de esas filas.
+  - Los `escalamientos` vivos del CSA (abiertos o en sesión), para el aviso de arriba.
+  - Director: los `csa_nombre` activos de `consola_usuarios`, sin `PRUEBA` por omisión.
+- **Escribe** (solo el CSA dueño, en la semana en curso o una futura, y solo instancias
+  pendientes):
   - `rutina_instancias.update`:
-    - hecha, con `evidencia_url` o con `sin_hallazgos` más justificación;
+    - hecha, con liga `https://` y al menos una actividad derivada, o con
+      `sin_hallazgos` más justificación (la liga es opcional);
     - saltada, con motivo;
-    - casillas L–V de la rutina diaria (`dias`).
-  - `actividades.insert` para la actividad derivada (`origen = 'rutina'`, `instancia_id`,
-    `proyecto_id`). Si el CSA es `PRUEBA`, el título lleva "[PRUEBA]".
-  - `rutina_instancias.insert` solo para la mini-sesión por disparador, si se confirma
-    que la crea el CSA (pregunta 3).
+    - casillas L–V de la rutina diaria (`dias`), una por clic.
+  - `actividades.insert` para la actividad derivada: acción, responsable (rol), fecha y
+    métrica de éxito, más `origen = 'rutina'`, `instancia_id`,
+    `creado_por = 'csa:<csa_nombre>'` y el cliente y proyecto de la instancia (vacíos en
+    las filas de cartera). Si el CSA es `PRUEBA`, el título se guarda con "[PRUEBA]".
 - **En pantalla:**
-  - KPI de cumplimiento (hechas entre total) y cuántas veces se usó "sin hallazgos".
-  - Selector de semana; las pasadas se ven en solo lectura.
-  - Estado por fila: Pendiente, Hecha o Saltada.
-  - Errores esperados: `sellado`, las dos partes del candado, `salto_con_motivo` y
-    `una_por_semana`.
+  - KPI de cumplimiento (hechas entre total), saltadas y cuántas veces se usó
+    "sin hallazgos".
+  - Navegación por semana (`?semana=`): anterior, en curso y siguiente. Las pasadas se
+    ven en solo lectura.
+  - Estado por fila: Pendiente, Hecha o Saltada, en marino y gris (sin colores de
+    semáforo, pregunta 10).
+  - Un panel por fila con qué es, sus actividades derivadas y los formularios de cierre.
+  - Director: selector de CSA (`?csa=`) y casilla "Incluir el CSA de prueba". Todo en
+    solo lectura.
+  - Errores esperados: `sellado`, las dos partes del candado, `salto_con_motivo`.
+- **Fuera de la fase 1:**
+  - Reabrir una instancia cerrada por error (pregunta 12).
+  - Elegir una persona de `responsables` (llega en la fase 2; por ahora el responsable
+    es un rol).
+  - La mini-sesión por disparador (pregunta 3).
 - **Supuesto:** el generador ya aplica `rutina_proyectos_ajustes`; la pantalla no filtra
   con ella (pregunta 9).
 
@@ -620,8 +660,8 @@ reglas del LEEME de seguridad: RLS y políticas en la misma migración, vistas c
 
 | Fase | Qué entra | Listo cuando | Estado |
 |---|---|---|---|
-| 0. Base | Ruta perezosa, shell, guards, sesión, capa de datos, traductor de errores, semanas, estilos, menú y sin-acceso | El CSA `PRUEBA` entra y ve su perfil y la semana de la base; un @revore.mx sin fila cae en "sin acceso"; `ng build` pasa | Construida, en revisión |
-| 1. Rutina | Pantalla 1, con evidencia por URL | Con `PRUEBA`: marcar hecha, saltar y rutina diaria funcionan, y se ven bien `sellado` y las dos partes del candado | — |
+| 0. Base | Ruta perezosa, shell, guards, sesión, capa de datos, traductor de errores, semanas, estilos, menú y sin-acceso | El CSA `PRUEBA` entra y ve su perfil y la semana de la base; un @revore.mx sin fila cae en "sin acceso"; `ng build` pasa | Aprobada (26 nov) |
+| 1. Rutina | Pantalla 1, con evidencia por URL | Con `PRUEBA`: marcar hecha, saltar y rutina diaria funcionan, y el candado de la base se ve bien (pasos abajo) | Construida, en revisión |
 | 2. Compromisos | Pantalla 2 y responsables, sin cancelar | Con `PRUEBA`: se crea y se cierra una actividad "[PRUEBA] …" con los 4 elementos | — |
 | 3. Semáforo, portafolio y expediente | Pantallas 3, 4 y 5 | Se captura un semáforo de `PRUEBA` y los datos coinciden con la base | — |
 | 4. Plantillas y estadísticas | Pantallas 6 y 7 | Se importa un checklist y se aplica a un proyecto de `PRUEBA` | — |
@@ -639,12 +679,61 @@ reglas del LEEME de seguridad: RLS y políticas en la misma migración, vistas c
   entrar a pantallas del director.
 - Cuentas para la fase 0: `PRUEBA`, un director, un @revore.mx sin fila y alguien que
   entró con correo y contraseña (debe ver "entra con Google").
+- El director, las vistas y las estadísticas excluyen a `PRUEBA` por omisión.
+
+**Pasos de prueba de la fase 1** (cuenta axel@revore.mx como CSA `PRUEBA`, semana
+`2026-S48`, sus 3 filas de cartera). Hacerlos en este orden: cada paso cierra filas que
+ya no se reabren.
+
+1. **Carga.** Entrar a Consolas. Se abre `csa/rutina` con "Semana 2026-S48 · 23–29 nov
+   2026 · PRUEBA", el aviso PRUEBA y 3 filas "Portafolio" en Pendiente. KPI 0%, 0 de 3.
+2. **Rutina diaria.** En la fila de la rutina diaria, marcar L, M, X y J (J aparece
+   resaltado como hoy). Cada casilla se pinta en marino al guardar. Recargar (F5): siguen
+   marcadas. Desmarcar una y volver a marcarla.
+3. **Validación del formulario.** Abrir "Apertura Semanal" y pulsar "Marcar hecha" sin
+   liga: aviso "Agrega la liga…" y foco en la liga. Escribir `drive.google.com/x`: aviso
+   "La liga debe empezar con https://". Ninguno de los dos llega a la base.
+4. **Candado de la base.** Con la liga `https://example.com/reporte-prueba` y sin
+   actividades derivadas, pulsar "Marcar hecha". Esperado: la base rechaza, aviso
+   "Falta la actividad derivada" (detalle técnico con `P0001`), se abre el formulario de
+   la actividad y la fila sigue Pendiente. **Si la fila queda Hecha, parar: el trigger
+   no se comporta como dice el contrato.**
+5. **Actividad derivada.** Acción "Llamar al gerente", responsable Gerente, vence
+   2026-11-27, métrica "Llamada hecha". Guardar. Aparece como "[PRUEBA] Llamar al
+   gerente", la columna Evidencia dice "1 actividad derivada" y el aviso del candado se
+   quita.
+6. **Hecha con evidencia.** Pulsar "Marcar hecha" otra vez. La fila queda Hecha con
+   "Evidencia · 1 actividad"; el panel muestra la liga y la hora. KPI 33%, 1 de 3.
+7. **Saltar.** Abrir "Sesión con el director", pulsar "Saltar" sin motivo: aviso "Escribe
+   el motivo para saltarla.". Escribir "Prueba de salto" y saltar. Queda Saltada; el KPI
+   sigue en 33% con 1 saltada.
+8. **Sin hallazgos.** Abrir la rutina diaria, elegir "Sin hallazgos esta semana" y
+   pulsar "Marcar hecha" sin justificación: aviso y foco en la justificación. Escribir
+   "Prueba: semana sin hallazgos" y marcar. Queda Hecha con "Sin hallazgos · 0
+   actividades"; las casillas quedan bloqueadas. KPI 67%, «sin hallazgos»: 1.
+9. **Semanas.** "‹ Anterior" (2026-S47): aviso "Semana sellada" y nada editable.
+   "Siguiente ›" hasta 2026-S49: "Esta semana todavía no se genera…". "Semana en curso"
+   regresa a S48.
+10. **En la base (opcional).** En `rutina_instancias` de PRUEBA S48: estatus, liga,
+    `sin_hallazgos`, justificación, motivo y `hecha_en`. En `actividades`: una fila
+    "[PRUEBA] Llamar al gerente" con `origen = 'rutina'`, el `instancia_id` de la
+    Apertura, `csa_nombre = 'PRUEBA'` y `creado_por = 'csa:PRUEBA'`.
+11. **Director (opcional, con otra cuenta de director, solo lectura).** El selector de
+    CSA no muestra a PRUEBA; con "Incluir el CSA de prueba" sí. Al elegirlo: "Estás
+    viendo la rutina de PRUEBA" y nada editable.
+12. **Sellado de la base (la semana que entra, opcional).** Dejar una fila de PRUEBA de
+    S49 pendiente, con la pestaña abierta, y después del lunes 6:00 hacer clic en una
+    casilla o cerrar: aviso "Semana sellada" y la pantalla pasa a solo lectura.
 
 **Pruebas unitarias (Karma/Jasmine):**
 
 - Fase 0: `semana.spec.ts` (incluidos los cambios de año), `errores.spec.ts` (una prueba
   por fila de §3.5) y `cliente-consola.service.spec.ts` (0 filas es error, y el builder no
-  tiene delete ni upsert, revisado al compilar). 35 pruebas, todas pasan.
+  tiene delete ni upsert, revisado al compilar).
+- Fase 1: `rutina.logica.spec.ts` (orden de filas, KPI, casillas, quién escribe, PRUEBA
+  fuera del selector del director, validación de formularios y prefijo [PRUEBA]), más
+  fechas en hora de México y el builder de lectura con solo `select`.
+- Total: 55 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta
@@ -669,28 +758,19 @@ reglas del LEEME de seguridad: RLS y políticas en la misma migración, vistas c
 - `guardian.guard.ts`: `/dashboard/consolas` en la condición de Sales Tools.
 - `.gitignore`: `referencia/`.
 
+**Fase 1:** solo `.gitignore` (`supabase/.temp/`, el estado local del CLI de Supabase).
+
 ---
 
 ## 7. Pendientes y preguntas abiertas
 
-### Pendientes de Axel antes de la fase 1
-
-- **Tipos generados.** Correr `supabase gen types` hacia
-  `src/app/pages/private/pages/consolas/nucleo/supabase.types.ts` (comando en §3.4). Con
-  eso reviso que la fase 0 compile contra el esquema real.
-- **Cuenta del CSA `PRUEBA`.** Una cuenta de Google @revore.mx con su fila en
-  `consola_usuarios` (`rol = 'csa'`, `csa_nombre = 'PRUEBA'`).
+Resueltas el 26 nov: tipos generados (hecho), cuenta del CSA `PRUEBA` (la de Axel), su
+rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan).
 
 ### Preguntas
 
-**Antes de la fase 1**
+**De la rutina**
 
-1. **Rutina del CSA `PRUEBA`.** ¿El generador le crea rutina? ¿Con qué cliente y proyecto
-   de la lista madre: uno real o uno de prueba? Si es uno real, las actividades de prueba
-   aparecerán en las vistas por proyecto de los directores.
-2. **Escritura de prueba de la semana en curso.** Para probar el candado hace falta marcar
-   hechas instancias de `PRUEBA` en `2026-S48` o `S49`. Esas filas quedan para siempre.
-   ¿De acuerdo?
 3. **Mini-sesión por disparador.** ¿La crea el CSA a mano (insert en
    `rutina_instancias`) o el generador?
 
@@ -708,8 +788,10 @@ reglas del LEEME de seguridad: RLS y políticas en la misma migración, vistas c
    motivo? Si sí, ¿en `detalle` o en la columna nueva?
 7. **Supuestos vigentes del expediente** (meta mensual, ticket, contactabilidad…). ¿Salen
    de `Metas.details`, o se capturan en el expediente?
-8. **Vistas `v_*`.** ¿Existen en producción, y tienen `security_invoker`? Los tipos
-   generados dirán cuáles existen, pero no si respetan RLS.
+8. **Vistas `v_*`.** Según los tipos generados existen `v_escalamientos_detectados`,
+   `v_funnel_semanas`, `v_portafolio_funnel` y `v_portafolio_semana` (no hay
+   `v_gates_tablero` ni `v_cumplimiento_director`). ¿Tienen `security_invoker`? Si no,
+   las pantallas 7 y 8 calculan en el navegador.
 9. **`rutina_proyectos_ajustes`.** ¿El generador ya la aplica? Asumo que sí y que la
    pantalla de rutina no filtra con ella.
 
@@ -722,3 +804,15 @@ reglas del LEEME de seguridad: RLS y políticas en la misma migración, vistas c
 
 11. **`ng test` roto.** ¿Arreglo en esta rama los dos problemas previos de §6 (una línea
     en `angular.json` y un import en un spec de revenue), en un commit aparte?
+
+**De la fase 1 (rutina construida)**
+
+12. **Reabrir una instancia.** Hoy una fila hecha o saltada por error ya no se puede
+    reabrir desde la pantalla. ¿Se agrega "Reabrir" en la semana en curso (vuelve a
+    pendiente sin borrar la evidencia ni el motivo), o se corrige en la base?
+13. **Actividades derivadas de filas de cartera.** Heredan cliente y proyecto de la
+    instancia; en las filas de cartera quedan sin proyecto. ¿Está bien, o deben pedir un
+    proyecto de la lista madre?
+14. **Alcance del candado.** ¿El trigger pide actividad derivada a todas las instancias,
+    incluida la rutina diaria, o solo a las que tienen `requiere_evidencia`? La pantalla
+    asume que a todas y deja que la base decida.

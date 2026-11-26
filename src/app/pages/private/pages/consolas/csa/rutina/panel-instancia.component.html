@@ -1,0 +1,161 @@
+<div class="panel">
+  <!-- Qué es y qué salió de ella -->
+  <div class="panel__col">
+    <h3 class="c-label">Qué es</h3>
+    <p class="panel__texto">{{ catalogo()?.notas || 'Sin notas en el catálogo.' }}</p>
+    <dl class="c-datos panel__datos">
+      <dt>Cadencia</dt>
+      <dd>{{ catalogo()?.cadencia ?? '—' }}</dd>
+      <dt>Día sugerido</dt>
+      <dd>{{ catalogo()?.dia_sugerido ?? '—' }}</dd>
+      @if (hechaEn()) {
+        <dt>Hecha</dt>
+        <dd>{{ hechaEn() }}</dd>
+      }
+    </dl>
+
+    <h3 class="c-label">Actividades derivadas ({{ derivadas().length }})</h3>
+    @if (derivadas().length) {
+      <ul class="panel__lista">
+        @for (a of derivadas(); track a.id) {
+          <li>
+            <strong>{{ a.titulo }}</strong>
+            <span>
+              {{ etiquetaRol(a.responsable_rol) }}
+              @if (a.vence) {
+                · vence {{ etiquetaDia(a.vence) }}
+              }
+              · {{ a.metrica_exito }}
+            </span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="c-vacio">Todavía no hay actividades derivadas de esta instancia.</p>
+    }
+
+    @if (editable()) {
+      @if (formDerivadaAbierto()) {
+        <div class="panel__form">
+          <label class="c-campo">
+            <span>Acción concreta</span>
+            @if (esPrueba()) {
+              <small class="panel__ayuda">Se guarda con el prefijo {{ prefijoPrueba }}.</small>
+            }
+            <input #campoTitulo class="c-input" type="text" maxlength="200" [(ngModel)]="titulo" />
+          </label>
+          <div class="panel__fila">
+            <label class="c-campo">
+              <span>Responsable</span>
+              <select class="c-input" [(ngModel)]="responsableRol">
+                <option value="" disabled>Elige un rol</option>
+                @for (r of roles; track r.valor) {
+                  <option [value]="r.valor">{{ r.etiqueta }}</option>
+                }
+              </select>
+            </label>
+            <label class="c-campo">
+              <span>Vence</span>
+              <input class="c-input" type="date" [(ngModel)]="vence" />
+            </label>
+          </div>
+          <label class="c-campo">
+            <span>Métrica de éxito</span>
+            <input class="c-input" type="text" maxlength="200" [(ngModel)]="metricaExito" />
+          </label>
+          <div class="panel__acciones">
+            <button type="button" class="c-boton" [disabled]="guardandoDerivada()" (click)="crearDerivada()">
+              {{ guardandoDerivada() ? 'Guardando…' : 'Guardar actividad' }}
+            </button>
+            <button type="button" class="c-boton c-boton--secundario" (click)="cerrarFormDerivada()">Cancelar</button>
+          </div>
+        </div>
+      } @else {
+        <button type="button" class="c-boton c-boton--secundario" (click)="abrirFormDerivada()">
+          Agregar actividad derivada
+        </button>
+      }
+      @if (errorDerivada(); as e) {
+        <app-aviso-error [error]="e" />
+      }
+    }
+  </div>
+
+  <!-- Cierre -->
+  <div class="panel__col">
+    @switch (estatus()) {
+      @case ('hecha') {
+        <h3 class="c-label">Cerrada como hecha</h3>
+        @if (instancia().sin_hallazgos) {
+          <p class="panel__texto"><strong>Sin hallazgos.</strong> {{ instancia().justificacion }}</p>
+        }
+        @if (instancia().evidencia_url; as url) {
+          <p class="panel__texto">
+            <a class="c-liga" [href]="url" target="_blank" rel="noopener noreferrer">Abrir evidencia</a>
+          </p>
+        }
+      }
+      @case ('saltada') {
+        <h3 class="c-label">Saltada</h3>
+        <p class="panel__texto">{{ instancia().motivo_salto }}</p>
+      }
+      @default {
+        @if (editable()) {
+          <h3 class="c-label">Marcar hecha</h3>
+          <div class="panel__modos" role="radiogroup" aria-label="Cómo se cierra">
+            <label>
+              <input type="radio" value="evidencia" [name]="'modo-' + instancia().id" [(ngModel)]="modo" />
+              Con evidencia
+            </label>
+            <label>
+              <input type="radio" value="sin_hallazgos" [name]="'modo-' + instancia().id" [(ngModel)]="modo" />
+              Sin hallazgos esta semana
+            </label>
+          </div>
+
+          @if (modo === 'sin_hallazgos') {
+            <label class="c-campo">
+              <span>Justificación</span>
+              <textarea
+                #campoJustificacion
+                class="c-input"
+                maxlength="1000"
+                placeholder="Por qué no salió ninguna actividad esta semana"
+                [(ngModel)]="justificacion"
+              ></textarea>
+            </label>
+          }
+          <label class="c-campo">
+            <span>Liga del reporte o la minuta{{ modo === 'sin_hallazgos' ? ' (opcional)' : '' }}</span>
+            <input #campoUrl class="c-input" type="url" placeholder="https://" [(ngModel)]="evidenciaUrl" />
+          </label>
+          @if (modo === 'evidencia' && !derivadas().length) {
+            <p class="panel__ayuda">
+              Aún no hay actividades derivadas. La base pide al menos una para marcarla hecha con evidencia.
+            </p>
+          }
+          <p class="panel__ayuda">No pongas ligas a bases de leads ni a datos de compradores.</p>
+          <button type="button" class="c-boton" [disabled]="guardandoCierre()" (click)="marcarHecha()">
+            {{ guardandoCierre() ? 'Guardando…' : 'Marcar hecha' }}
+          </button>
+
+          <h3 class="c-label panel__separado">Saltar</h3>
+          <label class="c-campo">
+            <span>Motivo</span>
+            <textarea #campoMotivo class="c-input" maxlength="1000" [(ngModel)]="motivoSalto"></textarea>
+          </label>
+          <button type="button" class="c-boton c-boton--secundario" [disabled]="guardandoCierre()" (click)="saltar()">
+            Saltar
+          </button>
+        } @else {
+          <h3 class="c-label">Pendiente</h3>
+          <p class="c-vacio">Todavía no se cierra.</p>
+        }
+      }
+    }
+
+    @if (errorCierre(); as e) {
+      <div class="panel__error"><app-aviso-error [error]="e" /></div>
+    }
+  </div>
+</div>

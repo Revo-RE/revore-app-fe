@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { ShellConsolaComponent } from './shell/shell-consola.component';
-import { consolaSesionGuard } from './nucleo/guards';
+import { consolaRolGuard, consolaSesionGuard } from './nucleo/guards';
 
 // Consolas del CSA y del Director: /dashboard/consolas.
 // El shell envuelve todo. "sin-acceso" queda fuera del guard; lo demás exige
@@ -19,12 +19,13 @@ export const consolasRoutes: Routes = [
         path: '',
         canActivateChild: [consolaSesionGuard],
         children: [
+          // Mientras no exista el portafolio del director (fase 5), los dos roles empiezan en la rutina.
+          { path: '', pathMatch: 'full', redirectTo: 'csa/rutina' },
           {
-            path: '',
-            pathMatch: 'full',
-            loadComponent: () => import('./inicio/inicio-consola.component').then(c => c.InicioConsolaComponent),
+            path: 'csa/rutina',
+            canActivate: [consolaRolGuard('csa', 'director')],
+            loadComponent: () => import('./csa/rutina/rutina.component').then(c => c.RutinaComponent),
           },
-          // Fase 1: { path: 'csa/rutina', canActivate: [consolaRolGuard('csa', 'director')], loadComponent: … },
           { path: '**', redirectTo: '' },
         ],
       },
