@@ -95,6 +95,16 @@
       @case ('saltada') {
         <h3 class="c-label">Saltada</h3>
         <p class="panel__texto">{{ instancia().motivo_salto }}</p>
+        @if (reabrible()) {
+          <button
+            type="button"
+            class="c-boton c-boton--secundario"
+            [disabled]="guardandoCierre()"
+            (click)="confirmandoReabrir.set(true)"
+          >
+            {{ guardandoCierre() ? 'Reabriendo…' : 'Reabrir' }}
+          </button>
+        }
       }
       @default {
         @if (editable()) {
@@ -160,7 +170,7 @@
 @if (confirmandoReabrir()) {
   <app-confirmacion
     titulo="¿Reabrir esta instancia?"
-    mensaje="Vuelve a Pendiente. La evidencia, la justificación y las actividades derivadas se conservan; para cerrarla otra vez se vuelve a pedir el candado."
+    [mensaje]="mensajeReabrir()"
     textoConfirmar="Sí, reabrir"
     (confirmar)="reabrir()"
     (cancelar)="confirmandoReabrir.set(false)"

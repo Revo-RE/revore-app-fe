@@ -57,6 +57,37 @@ export function esDePrueba(nombre: string): boolean {
   return nombre.trim().startsWith(PREFIJO_PRUEBA);
 }
 
+/**
+ * Nombre comparable: lo que va antes del paréntesis, sin "[PRUEBA]", sin
+ * acentos, en minúsculas y con espacios simples.
+ */
+export function normalizarNombre(nombre: string): string {
+  return nombre
+    .split('(')[0]
+    .replace(PREFIJO_PRUEBA, '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * La persona de `responsables` que coincide con el nombre que escribió Claude,
+ * o null si no hay una sola que coincida. Las personas "[PRUEBA] …" solo
+ * cuentan para el CSA de prueba.
+ */
+export function buscarResponsable(
+  nombre: string | null,
+  lista: readonly { id: string; nombre: string }[],
+  esPrueba: boolean,
+): string | null {
+  const buscado = nombre ? normalizarNombre(nombre) : '';
+  if (!buscado) return null;
+  const candidatos = lista.filter(r => (esPrueba || !esDePrueba(r.nombre)) && normalizarNombre(r.nombre) === buscado);
+  return candidatos.length === 1 ? candidatos[0].id : null;
+}
+
 export interface FormResponsable {
   nombre: string;
   tipo: string;

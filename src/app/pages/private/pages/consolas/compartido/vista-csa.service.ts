@@ -3,7 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { SesionConsolaService } from '../nucleo/sesion-consola.service';
 import { UsuariosRepo } from '../datos/usuarios.repo';
-import { RutinaRepo, type ProyectoDelCsa } from '../datos/rutina.repo';
+import { RutinaRepo } from '../datos/rutina.repo';
+import { CARTERA_VACIA, type Cartera, type ProyectoDelCsa } from '../nucleo/cartera';
 import type { ErrorConsola } from '../nucleo/errores';
 import { CSA_PRUEBA } from '../nucleo/tipos';
 import { csasVisibles, esDueno, resolverCsa } from '../nucleo/csa';
@@ -37,27 +38,28 @@ export class VistaCsaService {
   readonly esDueno = computed(() => esDueno(this.sesion.perfil(), this.csa()));
 
   /**
-   * Proyectos que se ofrecen al crear una actividad: los del CSA dueño en su
-   * rutina de la semana en curso. El CSA de prueba no tiene: nunca toca proyectos
-   * reales. Si la consulta falla, la lista queda vacía ("Ninguno").
+   * Cartera del CSA que se ve: clientes y proyectos de su propia rutina de la
+   * semana en curso. Cada CSA solo ve los suyos (PRUEBA, los de su rutina de
+   * prueba). Si la consulta falla, queda vacía ("Ninguno").
    */
-  readonly proyectos = signal<ProyectoDelCsa[]>([]);
+  readonly cartera = signal<Cartera>(CARTERA_VACIA);
+  /** Proyectos que se ofrecen al crear una actividad. */
+  readonly proyectos = computed<ProyectoDelCsa[]>(() => this.cartera().proyectos);
 
   constructor() {
     if (this.sesion.esDirector()) void this.cargarCsas();
     effect(() => {
       const semanaActual = this.sesion.semanaActual();
       const csa = this.csa();
-      const dueno = this.esDueno();
-      untracked(() => void this.cargarProyectos(semanaActual, csa, dueno));
+      untracked(() => void this.cargarCartera(semanaActual, csa));
     });
   }
 
-  private async cargarProyectos(semanaActual: string | null, csa: string | null, dueno: boolean): Promise<void> {
-    this.proyectos.set([]);
-    if (!semanaActual || !csa || !dueno || csa === CSA_PRUEBA) return;
-    const r = await this.rutina.proyectosDeSemana(semanaActual, csa);
-    if (r.ok) this.proyectos.set(r.datos);
+  private async cargarCartera(semanaActual: string | null, csa: string | null): Promise<void> {
+    this.cartera.set(CARTERA_VACIA);
+    if (!semanaActual || !csa) return;
+    const r = await this.rutina.carteraDeSemana(semanaActual, csa);
+    if (r.ok && this.csa() === csa) this.cartera.set(r.datos);
   }
 
   async cargarCsas(): Promise<void> {

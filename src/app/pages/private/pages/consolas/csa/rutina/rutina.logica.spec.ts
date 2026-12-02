@@ -151,17 +151,18 @@ describe('consolas · rutina (lógica)', () => {
   });
 
   describe('reabrir', () => {
-    it('solo una hecha, del dueño, en la semana en curso', () => {
+    it('una hecha o una saltada, del dueño, en la semana en curso', () => {
       expect(puedeReabrir('hecha', true, '2026-S48', '2026-S48')).toBeTrue();
+      expect(puedeReabrir('saltada', true, '2026-S48', '2026-S48')).toBeTrue();
     });
 
-    it('no en semanas futuras ni pasadas', () => {
+    it('no en semanas futuras ni pasadas, en ningún estado', () => {
       expect(puedeReabrir('hecha', true, '2026-S49', '2026-S48')).toBeFalse();
       expect(puedeReabrir('hecha', true, '2026-S47', '2026-S48')).toBeFalse();
+      expect(puedeReabrir('saltada', true, '2026-S47', '2026-S48')).toBeFalse();
     });
 
-    it('no si no es hecha, o no es del dueño, o no hay semana en curso', () => {
-      expect(puedeReabrir('saltada', true, '2026-S48', '2026-S48')).toBeFalse();
+    it('no si está pendiente, o no es del dueño, o no hay semana en curso', () => {
       expect(puedeReabrir('pendiente', true, '2026-S48', '2026-S48')).toBeFalse();
       expect(puedeReabrir('hecha', false, '2026-S48', '2026-S48')).toBeFalse();
       expect(puedeReabrir('hecha', true, '2026-S48', null)).toBeFalse();

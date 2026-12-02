@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { ProyectoDelCsa } from '../../datos/rutina.repo';
+import type { ProyectoDelCsa } from '../../nucleo/cartera';
 import type { ErrorConsola } from '../../nucleo/errores';
 import { textoONulo } from '../../nucleo/formularios';
 import { AvisoErrorComponent } from '../aviso-error/aviso-error.component';
@@ -114,13 +114,7 @@ export interface DatosActividad {
             }
           </select>
           @if (!opcionesProyecto().length) {
-            <small class="ayuda">
-              {{
-                esPrueba()
-                  ? 'El CSA de prueba no tiene proyectos: la actividad queda sin proyecto.'
-                  : 'No hay proyectos tuyos en la rutina de esta semana.'
-              }}
-            </small>
+            <small class="ayuda">No hay proyectos tuyos en la rutina de esta semana.</small>
           }
         </label>
       }

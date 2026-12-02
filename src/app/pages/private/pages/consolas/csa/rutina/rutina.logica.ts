@@ -152,14 +152,17 @@ export function motivoSoloLectura(
   return null;
 }
 
-/** Reabrir: solo una instancia hecha, del CSA dueño, en la semana en curso (no futura). */
+/**
+ * Reabrir: una instancia hecha o saltada, del CSA dueño, solo en la semana en
+ * curso (ni pasadas, que están selladas, ni futuras).
+ */
 export function puedeReabrir(
   estatus: EstatusInstancia,
   esDuenoDeLaRutina: boolean,
   semana: string | null,
   semanaActual: string | null,
 ): boolean {
-  return estatus === 'hecha' && esDuenoDeLaRutina && !!semana && semana === semanaActual;
+  return estatus !== 'pendiente' && esDuenoDeLaRutina && !!semana && semana === semanaActual;
 }
 
 // ─── Formularios de cierre ─────────────────────────────────────────────────

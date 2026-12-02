@@ -1,7 +1,14 @@
 // Lógica pura del panel "Propuestas de Claude". Sin Angular ni Supabase.
 import type { CambiosPropuesta, DuenoPropuestas, Propuesta } from '../../datos/propuestas.repo';
+import type { CatalogoRutina, InstanciaRutina } from '../../datos/rutina.repo';
 import type { PerfilConsola } from '../../nucleo/tipos';
+import type { Cartera } from '../../nucleo/cartera';
 import { esDueno } from '../../nucleo/csa';
+import { textoONulo } from '../../nucleo/formularios';
+import { etiquetaRol } from '../../compartido/form-actividad/actividad.logica';
+import { unidadDe } from '../rutina/rutina.logica';
+
+export { carteraDe, type Cartera } from '../../nucleo/cartera';
 
 /**
  * Filtro de lectura: el CSA dueño ve solo lo suyo por `usuario_id` (la base le
@@ -13,10 +20,6 @@ export function filtroDePropuestas(perfil: PerfilConsola | null, csaNombre: stri
   if (perfil.rol === 'director') return { csaNombre };
   return null;
 }
-import type { CatalogoRutina, InstanciaRutina, ProyectoDelCsa } from '../../datos/rutina.repo';
-import { textoONulo } from '../../nucleo/formularios';
-import { etiquetaRol } from '../../compartido/form-actividad/actividad.logica';
-import { unidadDe } from '../rutina/rutina.logica';
 
 // ─── Agrupar por nota ──────────────────────────────────────────────────────
 
@@ -94,31 +97,6 @@ export function etiquetaInstancia(instancia: InstanciaRutina, catalogo: Catalogo
 /** Para "Evidencia de…": instancias de la semana en curso, pendientes y sin evidencia. */
 export function instanciasParaEvidencia(instancias: InstanciaRutina[]): InstanciaRutina[] {
   return instancias.filter(i => i.estatus === 'pendiente' && !i.evidencia_url);
-}
-
-export interface Cartera {
-  proyectos: ProyectoDelCsa[];
-  clientes: string[];
-}
-
-/** Clientes y proyectos del CSA según sus filas de rutina (la base valida lo mismo). */
-export function carteraDe(instancias: InstanciaRutina[]): Cartera {
-  const proyectos = new Map<string, ProyectoDelCsa>();
-  const clientes = new Set<string>();
-  for (const i of instancias) {
-    if (i.cliente_nombre) clientes.add(i.cliente_nombre);
-    if (i.proyecto_id && i.proyecto_nombre && !proyectos.has(i.proyecto_id)) {
-      proyectos.set(i.proyecto_id, {
-        proyectoId: i.proyecto_id,
-        proyectoNombre: i.proyecto_nombre,
-        clienteNombre: i.cliente_nombre,
-      });
-    }
-  }
-  return {
-    proyectos: [...proyectos.values()].sort((a, b) => a.proyectoNombre.localeCompare(b.proyectoNombre)),
-    clientes: [...clientes].sort((a, b) => a.localeCompare(b)),
-  };
 }
 
 // ─── Formulario de una actividad propuesta ─────────────────────────────────

@@ -1,4 +1,6 @@
 import {
+  buscarResponsable,
+  normalizarNombre,
   conPrefijoPrueba,
   esDePrueba,
   etiquetaRol,
@@ -27,6 +29,22 @@ describe('consolas · captura de actividades', () => {
   it('reconoce lo creado en pruebas', () => {
     expect(esDePrueba('[PRUEBA] Luis')).toBeTrue();
     expect(esDePrueba('Luis Mendoza')).toBeFalse();
+  });
+
+  it('encuentra la persona por nombre: sin acentos, sin mayúsculas, antes del paréntesis', () => {
+    const lista = [
+      { id: 'r1', nombre: 'Luis Méndez' },
+      { id: 'r2', nombre: '[PRUEBA] Gerente de prueba' },
+      { id: 'r3', nombre: 'Ana Ruiz' },
+      { id: 'r4', nombre: 'ana ruíz' },
+    ];
+    expect(normalizarNombre('  Luis  MÉNDEZ (gerente) ')).toBe('luis mendez');
+    expect(buscarResponsable('luis mendez (Gerente de ventas)', lista, false)).toBe('r1');
+    expect(buscarResponsable('Gerente de prueba', lista, true)).toBe('r2');
+    expect(buscarResponsable('Gerente de prueba', lista, false)).toBeNull();
+    expect(buscarResponsable('Ana Ruiz', lista, false)).toBeNull(); // dos coinciden: no adivina
+    expect(buscarResponsable(null, lista, false)).toBeNull();
+    expect(buscarResponsable('Nadie', lista, false)).toBeNull();
   });
 
   it('una persona nueva pide nombre y tipo', () => {

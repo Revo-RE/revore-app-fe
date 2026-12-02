@@ -46,7 +46,13 @@
     </label>
     <div>
       <app-selector-responsable [(valor)]="responsableId" [esPrueba]="esPrueba()" [deshabilitado]="!editable()" />
-      <small class="tarjeta__ayuda">La persona registrada se liga al aceptar.</small>
+      <small class="tarjeta__ayuda">
+        @if (personaSugerida()) {
+          Sugerida por el nombre en la nota; puedes cambiarla. Se liga al aceptar.
+        } @else {
+          La persona registrada se liga al aceptar.
+        }
+      </small>
     </div>
   </div>
 

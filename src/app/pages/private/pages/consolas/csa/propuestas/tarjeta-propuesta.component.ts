@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PropuestasRepo, type Propuesta } from '../../datos/propuestas.repo';
-import type { ProyectoDelCsa } from '../../datos/rutina.repo';
+import type { ProyectoDelCsa } from '../../nucleo/cartera';
 import type { ErrorConsola } from '../../nucleo/errores';
 import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.component';
 import { SelectorResponsableComponent } from '../../compartido/selector-responsable/selector-responsable.component';
-import { ROLES_RESPONSABLE } from '../../compartido/form-actividad/actividad.logica';
+import { ROLES_RESPONSABLE, buscarResponsable } from '../../compartido/form-actividad/actividad.logica';
+import { ResponsablesService } from '../../compartido/responsables.service';
 import {
   banderas,
   cambiosDePropuesta,
@@ -35,6 +36,7 @@ function errorLocal(mensaje: string): ErrorConsola {
 })
 export class TarjetaPropuestaComponent {
   private readonly repo = inject(PropuestasRepo);
+  private readonly responsables = inject(ResponsablesService);
 
   readonly propuesta = input.required<Propuesta>();
   readonly editable = input(false);
@@ -87,11 +89,35 @@ export class TarjetaPropuestaComponent {
     ),
   );
 
+  /** La persona se sugirió por el nombre de la nota (el CSA puede cambiarla). */
+  protected readonly personaSugerida = signal(false);
+  /** Para no volver a sugerir sobre lo que el CSA ya cambió: propuesta y nombre ya revisados. */
+  private sugerenciaHecha: string | null = null;
+
   constructor() {
     // Cada vez que llega la propuesta de la base, el formulario parte de ella.
     effect(() => {
       const p = this.propuesta();
       untracked(() => (this.form = formDePropuesta(p)));
+    });
+
+    // Si `responsable_nombre` coincide con una persona registrada, se preselecciona.
+    void this.responsables.asegurar();
+    effect(() => {
+      const p = this.propuesta();
+      const lista = this.responsables.lista();
+      const esPrueba = this.esPrueba();
+      untracked(() => {
+        const clave = `${p.id}|${p.responsable_nombre ?? ''}`;
+        if (!lista.length || this.sugerenciaHecha === clave) return;
+        this.sugerenciaHecha = clave;
+        if (this.responsableId()) return;
+        const id = buscarResponsable(p.responsable_nombre, lista, esPrueba);
+        if (id) {
+          this.responsableId.set(id);
+          this.personaSugerida.set(true);
+        }
+      });
     });
   }
 

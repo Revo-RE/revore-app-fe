@@ -41,46 +41,109 @@
       (cancelar)="formNuevaAbierto.set(false)"
     />
   }
+  @if (avisoNueva(); as a) {
+    <p class="c-nota"><span class="c-nota__tag">Creada</span>{{ a }}</p>
+  }
 
+  <!-- Tarjetas: respetan rol, persona y proyecto; un clic es un atajo de estado -->
   <div class="c-kpis">
-    <div class="c-kpi">
+    <button type="button" class="c-kpi compromisos__kpi" [attr.aria-pressed]="atajo() === 'abiertos'" (click)="usarAtajo('abiertos')">
       <span class="c-label">Abiertos</span>
-      <strong>{{ resumen().abiertos }}</strong>
-    </div>
-    <div class="c-kpi">
+      <strong>{{ tarjetas().abiertos }}</strong>
+    </button>
+    <button type="button" class="c-kpi compromisos__kpi" [attr.aria-pressed]="atajo() === 'vencidos'" (click)="usarAtajo('vencidos')">
       <span class="c-label">Vencidos</span>
-      <strong>{{ resumen().vencidos }}</strong>
-    </div>
-    <div class="c-kpi">
-      <span class="c-label">Esperan conversación</span>
-      <strong>{{ resumen().esperanConversacion }}</strong>
-      <small>Cualitativos vencidos o que vencen en {{ diasPorVencer }} días</small>
-    </div>
+      <strong>{{ tarjetas().vencidos }}</strong>
+    </button>
+    <button type="button" class="c-kpi compromisos__kpi" [attr.aria-pressed]="atajo() === 'cumplidos'" (click)="usarAtajo('cumplidos')">
+      <span class="c-label">Cumplidos</span>
+      <strong>{{ cumplidos() ?? '—' }}</strong>
+    </button>
   </div>
 
-  <div class="c-chips" role="group" aria-label="Filtros">
-    @for (f of filtros; track f.valor) {
-      <button type="button" class="c-chip" [attr.aria-pressed]="filtro() === f.valor" (click)="elegirFiltro(f.valor)">
-        {{ f.etiqueta }}
-      </button>
+  <!-- Filtros: se combinan (Y) y viven en la URL -->
+  <div class="compromisos__filtros" role="group" aria-label="Filtros">
+    <div class="c-campo">
+      <span>Estado</span>
+      <details class="compromisos__multi">
+        <summary class="c-input">{{ etiquetaEstados() }}</summary>
+        <div class="compromisos__menu">
+          @for (e of estadosFiltro; track e) {
+            <label>
+              <input type="checkbox" [checked]="estadoMarcado(e)" (change)="marcarEstado(e, $any($event.target).checked)" />
+              {{ etiquetaEstatus(e) }}
+            </label>
+          }
+          <small>Sin marcar ninguno = todos.</small>
+        </div>
+      </details>
+    </div>
+
+    <label class="c-campo">
+      <span>Rol del responsable</span>
+      <select class="c-input" (change)="elegirRol($any($event.target).value)">
+        <option value="" [selected]="!filtros().rol">Todos</option>
+        @for (r of roles; track r.valor) {
+          <option [value]="r.valor" [selected]="filtros().rol === r.valor">{{ r.etiqueta }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="c-campo">
+      <span>Persona responsable</span>
+      <select class="c-input" (change)="elegirPersona($any($event.target).value)">
+        <option value="" [selected]="!filtros().persona">Todas</option>
+        @for (p of opciones().personas; track p.valor) {
+          <option [value]="p.valor" [selected]="filtros().persona === p.valor">{{ p.etiqueta }}</option>
+        }
+        <option [value]="sinValor" [selected]="filtros().persona === sinValor">Sin persona asignada</option>
+      </select>
+    </label>
+
+    <label class="c-campo">
+      <span>Proyecto</span>
+      <select class="c-input" (change)="elegirProyecto($any($event.target).value)">
+        <option value="" [selected]="!filtros().proyecto">Todos</option>
+        @for (p of opciones().proyectos; track p.valor) {
+          <option [value]="p.valor" [selected]="filtros().proyecto === p.valor">{{ p.etiqueta }}</option>
+        }
+        <option [value]="sinValor" [selected]="filtros().proyecto === sinValor">Sin proyecto</option>
+      </select>
+    </label>
+
+    <label class="compromisos__check">
+      <input type="checkbox" [checked]="filtros().soloVencidos" (change)="alternarVencidos($any($event.target).checked)" />
+      Solo vencidos
+    </label>
+
+    @if (hayFiltros()) {
+      <button type="button" class="compromisos__limpiar" (click)="limpiarFiltros()">Limpiar filtros</button>
     }
   </div>
 
   @if (error(); as e) {
-    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="recargar()" />
-  } @else if (filtro() === 'cerrados' && errorCerradas(); as e) {
-    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="cargarCerradas()" />
-  } @else if ((cargando() && !abiertas().length) || (filtro() === 'cerrados' && cargandoCerradas() && !cerradas().length)) {
+    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="recargarTodo()" />
+  } @else if (errorCerradas(); as e) {
+    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="cargarCerradas(true)" />
+  }
+
+  @if ((cargando() && !abiertas().length) || (cargandoCerradas() && !visibles().length)) {
     <p class="c-vacio">Cargando compromisos…</p>
   } @else if (!visibles().length) {
-    @if (csa()) {
-      <p class="c-vacio">{{ textoVacio() }}</p>
+    @if (csa() && !error()) {
+      <p class="c-vacio">
+        Ningún compromiso con estos filtros.
+        @if (hayFiltros()) {
+          <button type="button" class="compromisos__limpiar" (click)="limpiarFiltros()">Limpiar filtros</button>
+        }
+      </p>
     }
   } @else {
     <table class="c-tabla compromisos__tabla">
       <thead>
         <tr>
           <th>Acción</th>
+          <th>Cliente · proyecto</th>
           <th>Responsable</th>
           <th>Vence</th>
           <th>Métrica de éxito</th>
@@ -95,6 +158,7 @@
               <div class="compromisos__accion">{{ a.titulo }}</div>
               <div class="compromisos__sub-celda">{{ subtitulo(a) }}</div>
             </td>
+            <td class="compromisos__cliente">{{ clienteProyecto(a) }}</td>
             <td>
               @if (a.responsable; as r) {
                 {{ r.nombre }}
@@ -137,8 +201,14 @@
           </tr>
           @if (abierta() === a.id) {
             <tr class="compromisos__detalle">
-              <td colspan="6">
-                <app-panel-actividad [actividad]="a" [editable]="editable()" [esPrueba]="esPrueba()" (cambio)="reemplazar($event)" />
+              <td colspan="7">
+                <app-panel-actividad
+                  [actividad]="a"
+                  [editable]="editable()"
+                  [esPrueba]="esPrueba()"
+                  [cartera]="vista.cartera()"
+                  (cambio)="recargarTodo()"
+                />
               </td>
             </tr>
           }
@@ -146,14 +216,14 @@
       }
     </table>
 
-    @if (filtro() === 'cerrados' && hayMasCerradas()) {
+    @if (hayMasCerradas()) {
       <button
         type="button"
         class="c-boton c-boton--secundario compromisos__mas"
         [disabled]="cargandoCerradas()"
         (click)="cargarCerradas()"
       >
-        {{ cargandoCerradas() ? 'Cargando…' : 'Cargar más' }}
+        {{ cargandoCerradas() ? 'Cargando…' : 'Cargar más cerrados' }}
       </button>
     }
   }

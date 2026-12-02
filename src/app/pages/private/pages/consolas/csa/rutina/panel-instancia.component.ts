@@ -151,9 +151,11 @@ export class PanelInstanciaComponent {
 
   protected async reabrir(): Promise<void> {
     this.confirmandoReabrir.set(false);
+    const antes = this.instancia();
+    const eraSaltada = estatusDe(antes) === 'saltada';
     this.guardandoCierre.set(true);
     this.errorCierre.set(null);
-    const r = await this.rutina.reabrir(this.instancia().id);
+    const r = await this.rutina.reabrir(antes.id, eraSaltada);
     this.guardandoCierre.set(false);
     if (!r.ok) {
       this.mostrarErrorCierre(r.error);
@@ -163,8 +165,16 @@ export class PanelInstanciaComponent {
     this.modo = r.datos.sin_hallazgos ? 'sin_hallazgos' : 'evidencia';
     this.evidenciaUrl = r.datos.evidencia_url ?? '';
     this.justificacion = r.datos.justificacion ?? '';
+    // De una saltada, el motivo anterior se precarga para ajustarlo y volver a saltar.
+    if (eraSaltada) this.motivoSalto = antes.motivo_salto ?? '';
     this.cambio.emit(r.datos);
   }
+
+  protected readonly mensajeReabrir = computed(() =>
+    this.estatus() === 'saltada'
+      ? 'Vuelve a Pendiente. El motivo anterior queda escrito en el formulario para que lo ajustes y la vuelvas a saltar, o la marques hecha.'
+      : 'Vuelve a Pendiente. La evidencia, la justificación y las actividades derivadas se conservan; para cerrarla otra vez se vuelve a pedir el candado.',
+  );
 
   private mostrarErrorCierre(error: ErrorConsola): void {
     this.errorCierre.set(error);

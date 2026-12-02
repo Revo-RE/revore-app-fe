@@ -4,6 +4,8 @@
     <p class="panel__titulo">{{ actividad().titulo }}</p>
     <p class="panel__sub">{{ subtitulo() }}</p>
     <dl class="c-datos">
+      <dt>Cliente / proyecto</dt>
+      <dd>{{ clienteProyecto() }}</dd>
       <dt>Métrica de éxito</dt>
       <dd>{{ actividad().metrica_exito }}</dd>
       <dt>Verificación</dt>
@@ -62,6 +64,29 @@
         </select>
       </label>
       <app-selector-responsable [(valor)]="responsableId" [esPrueba]="esPrueba()" />
+      @if (deRutina(); as p) {
+        <div class="c-campo">
+          <span>Cliente / proyecto</span>
+          <p class="panel__texto">{{ clienteProyecto() }} <span class="panel__ayuda-linea">Viene de la rutina de {{ p }}</span></p>
+        </div>
+      } @else {
+        <label class="c-campo">
+          <span>Cliente / proyecto</span>
+          <select class="c-input" [(ngModel)]="form.ubicacion">
+            @if (ubicaciones().fuera; as f) {
+              <option [value]="f.valor">{{ f.etiqueta }}</option>
+            }
+            @for (g of ubicaciones().grupos; track g.cliente) {
+              <optgroup [label]="g.cliente">
+                @for (o of g.opciones; track o.valor) {
+                  <option [value]="o.valor">{{ o.etiqueta }}</option>
+                }
+              </optgroup>
+            }
+            <option [value]="ubicacionNinguna">Sin cliente ni proyecto</option>
+          </select>
+        </label>
+      }
       <label class="c-campo">
         <span>Liga de evidencia (opcional)</span>
         <input class="c-input" type="url" placeholder="https://" [(ngModel)]="form.evidenciaUrl" />

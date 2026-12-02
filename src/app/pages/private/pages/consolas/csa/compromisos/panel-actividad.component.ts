@@ -6,20 +6,25 @@ import { etiquetaDia } from '../../nucleo/semana';
 import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.component';
 import { SelectorResponsableComponent } from '../../compartido/selector-responsable/selector-responsable.component';
 import { ROLES_RESPONSABLE, etiquetaRol, etiquetaTipo } from '../../compartido/form-actividad/actividad.logica';
+import { CARTERA_VACIA, type Cartera } from '../../nucleo/cartera';
 import {
   ESTATUS_ASIGNABLES,
+  UBICACION_NINGUNA,
+  clienteProyecto,
   diferencias,
   etiquetaEstatus,
   formDesde,
+  opcionesUbicacion,
+  proyectoDeRutina,
   subtitulo,
   validarCambios,
   type FormCambios,
 } from './compromisos.logica';
 
 /**
- * Detalle y edición de una actividad: estado, fecha, responsable, evidencia y
- * detalle. La acción y la métrica no se editan. Sin cancelar (decisión 8).
- * Nada es optimista: se pinta la fila que regresa la base.
+ * Detalle y edición de una actividad: estado, fecha, responsable, cliente /
+ * proyecto, evidencia y detalle. La acción y la métrica no se editan. Sin
+ * cancelar (decisión 8). Nada es optimista: se pinta la fila que regresa la base.
  */
 @Component({
   selector: 'app-panel-actividad',
@@ -34,6 +39,8 @@ export class PanelActividadComponent {
   readonly actividad = input.required<Actividad>();
   readonly editable = input(false);
   readonly esPrueba = input(false);
+  /** Clientes y proyectos de la rutina del CSA (nunca texto libre). */
+  readonly cartera = input<Cartera>(CARTERA_VACIA);
 
   readonly cambio = output<Actividad>();
 
@@ -47,6 +54,11 @@ export class PanelActividadComponent {
   /** Una actividad cancelada (desde otro lado) ya no se edita aquí. */
   protected readonly sePuedeEditar = computed(() => this.editable() && this.actividad().estatus !== 'cancelada');
   protected readonly subtitulo = computed(() => subtitulo(this.actividad()));
+  protected readonly clienteProyecto = computed(() => clienteProyecto(this.actividad()));
+  /** Si salió de una instancia con proyecto, ese proyecto se queda (solo lectura). */
+  protected readonly deRutina = computed(() => proyectoDeRutina(this.actividad()));
+  protected readonly ubicaciones = computed(() => opcionesUbicacion(this.cartera(), this.actividad()));
+  protected readonly ubicacionNinguna = UBICACION_NINGUNA;
 
   protected form: FormCambios = {
     estatus: '',
@@ -55,6 +67,7 @@ export class PanelActividadComponent {
     responsableId: null,
     evidenciaUrl: '',
     detalle: '',
+    ubicacion: UBICACION_NINGUNA,
   };
   protected readonly responsableId = signal<string | null>(null);
   protected readonly guardando = signal(false);
@@ -79,7 +92,7 @@ export class PanelActividadComponent {
       this.error.set({ tipo: 'validacion', titulo: 'Falta un dato', mensaje: invalido });
       return;
     }
-    const cambios = diferencias(this.actividad(), form);
+    const cambios = diferencias(this.actividad(), form, this.cartera());
     if (!Object.keys(cambios).length) {
       this.error.set({ tipo: 'validacion', titulo: 'Sin cambios', mensaje: 'No hay nada nuevo que guardar.' });
       return;

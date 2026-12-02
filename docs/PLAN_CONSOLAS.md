@@ -69,6 +69,17 @@ la marca y la idea de la pantalla de usuarios.
 | 13: las actividades derivadas de cartera sin proyecto están bien. Selector **opcional** de proyecto en el formulario, solo con los proyectos del CSA en sus filas de rutina de la semana en curso (nunca de `PRUEBA`), por omisión "Ninguno". Nunca texto libre. | Formulario compartido de actividad (§4). |
 | 14: el trigger pide actividad derivada o «sin hallazgos» con justificación en toda instancia que se marca hecha, incluida la rutina diaria. | Sin cambio: la pantalla ya lo asumía. |
 
+**2 dic 2026 (después de probar Compromisos):**
+
+| Decisión | Efecto en el plan |
+|---|---|
+| Tarjetas: Abiertos · Vencidos · Cumplidos. Se quita "Esperan conversación". Respetan Rol, Persona y Proyecto, no Estado; un clic es un atajo de estado. | Pantalla 2. Pregunta 18 resuelta. |
+| Filtros: cuatro listas (Estado multiselección, Rol, Persona, Proyecto) más "Solo vencidos", combinadas con Y y en la URL. Se van "Verificables", "Cualitativos" y "De checklist" (si vuelven, como lista Origen). | Pantalla 2. Pregunta 17 resuelta. |
+| Rutina: las saltadas también se reabren (semana en curso, CSA dueño, con confirmación); se limpia `motivo_salto` y el motivo se precarga. | Pantalla 1. Pregunta 15 resuelta. |
+| Propuestas: si `responsable_nombre` coincide con una persona registrada, se preselecciona. | Pantalla 2b. |
+| Compromisos: cliente · proyecto en cada fila, y "Cliente / proyecto" editable (de la cartera; las tres columnas juntas). | Pantalla 2. |
+| A la rutina de `PRUEBA` se agregó un proyecto de prueba (Grupo San Carlos — INFORMACION GENERAL). | Cada CSA ve los clientes y proyectos de su propia rutina, PRUEBA incluido (antes PRUEBA no veía ninguno). Nunca se mezclan filas de PRUEBA con las de un CSA real. Pregunta 16 resuelta. |
+
 ---
 
 ## 1. Lo que hay hoy
@@ -523,16 +534,19 @@ detalle técnico.
     o hecha, hasta que se selle la semana; solo una instancia saltada las fija. La
     rutina diaria se cierra como cualquier otra (con el candado); si se sella pendiente,
     cuenta como no hecha.
-  - Reabrir (hecha → pendiente): solo el CSA dueño, solo en la semana en curso, con
-    diálogo de confirmación. La base limpia `hecha_en`; la evidencia, la justificación y
-    las derivadas se conservan y el formulario arranca con ellas.
+  - Reabrir (hecha o saltada → pendiente): solo el CSA dueño, solo en la semana en curso,
+    con diálogo de confirmación. Las semanas pasadas siguen selladas: ahí no hay
+    "Reabrir". De una hecha, la base limpia `hecha_en`; la evidencia, la justificación y
+    las derivadas se conservan y el formulario arranca con ellas. De una saltada, se
+    manda `motivo_salto = null` (el motivo solo se exige mientras está saltada) y el
+    formulario precarga el motivo anterior para ajustarlo y volver a saltar, o marcarla
+    hecha.
   - `actividades.insert` para la actividad derivada, con el formulario compartido de
     actividad: acción, rol del responsable, persona (opcional, de `responsables`), fecha y
     métrica de éxito, más `origen = 'rutina'`, `instancia_id` y
     `creado_por = 'csa:<csa_nombre>'`. Proyecto: el de la instancia si lo tiene; si no,
     uno opcional de los proyectos del CSA en su rutina de la semana en curso (por omisión
-    "Ninguno"; el CSA de prueba no tiene). Si el CSA es `PRUEBA`, el título se guarda con
-    "[PRUEBA]".
+    "Ninguno"). Si el CSA es `PRUEBA`, el título se guarda con "[PRUEBA]".
 - **En pantalla:**
   - KPI de cumplimiento (hechas entre total), saltadas y cuántas veces se usó
     "sin hallazgos".
@@ -545,7 +559,6 @@ detalle técnico.
     solo lectura.
   - Errores esperados: `sellado`, las dos partes del candado, `salto_con_motivo`.
 - **Fuera de la fase 1:**
-  - Reabrir una instancia saltada (la base solo confirmó hecha → pendiente).
   - La mini-sesión por disparador (pregunta 3).
 - **Supuesto:** el generador ya aplica `rutina_proyectos_ajustes`; la pantalla no filtra
   con ella (pregunta 9).
@@ -589,6 +602,10 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
     cartera del CSA), "Ligar a la rutina" (instancias de la semana o "Compromiso suelto"),
     detalle. Lo que Claude marcó en el detalle ("Rol supuesto", "Fecha sugerida", "fuera
     de la cartera") se resalta. Insignia "Editada" con "Ver lo que propuso Claude".
+  - Persona sugerida: si `responsable_nombre` coincide con una sola persona registrada
+    (sin mayúsculas ni acentos, con el nombre antes del paréntesis), queda preseleccionada
+    para `p_responsable_id` y la tarjeta lo dice. El CSA puede cambiarla. Las personas
+    "[PRUEBA] …" solo cuentan para el CSA de prueba.
   - "Aceptar todo": evidencia y luego cada compromiso, en orden; se detiene en el primer
     error y dice dónde.
   - Resueltas: aceptadas (con "Ver compromiso", que abre la actividad en Compromisos) y
@@ -602,38 +619,62 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
 
 - **Lee:**
   - `actividades` abiertas del CSA (pendiente, en proceso), con la persona responsable
-    (`responsables`: nombre, tipo, organización).
-  - Las cerradas (cumplida, no cumplida, cancelada) solo al elegir el filtro "Cerrados",
-    de 25 en 25, de la más reciente a la más vieja.
+    (`responsables`: nombre, tipo, organización) y el proyecto de la instancia de rutina
+    de la que salió. Se filtran en pantalla.
+  - Las cerradas (cumplida, no cumplida) solo si el filtro Estado las pide, a la base, con
+    los mismos filtros, de 25 en 25, de la más reciente a la más vieja.
+  - El conteo de cumplidas con Rol, Persona y Proyecto (tarjeta Cumplidos).
+  - Una consulta ligera (`proyecto_id, proyecto_nombre, responsable_id` y el nombre de la
+    persona) para las opciones de Persona y Proyecto: solo valores que existen en sus
+    actividades.
   - `responsables` activos: id, nombre, tipo, organización y puesto. Nunca correo ni
     teléfono.
-  - Los proyectos del CSA en su rutina de la semana en curso (ver pantalla 1).
+  - La cartera del CSA: clientes y proyectos de su rutina de la semana en curso.
 - **Escribe** (solo el CSA dueño):
   - `actividades.insert` (`origen = 'manual'`) con el formulario compartido: acción, rol
     del responsable, persona (opcional), fecha, métrica de éxito, proyecto (opcional, de
-    los suyos) y detalle (opcional).
+    los suyos) y detalle (opcional). Si la nueva no entra en los filtros, se avisa.
   - `actividades.update` de estado (pendiente, en proceso, cumplida, no cumplida), fecha,
-    rol y persona responsable, liga de evidencia y detalle. Solo manda lo que cambió. La
-    acción y la métrica no se editan.
+    rol y persona responsable, cliente / proyecto, liga de evidencia y detalle. Solo
+    manda lo que cambió. La acción y la métrica no se editan.
+  - Cliente / proyecto: lista agrupada por cliente ("<Cliente> — todo el cliente" y sus
+    proyectos) más "Sin cliente ni proyecto", de la cartera, nunca texto libre. Escribe
+    `cliente_nombre`, `proyecto_id` y `proyecto_nombre` siempre juntos. Si la actividad
+    salió de una instancia con proyecto, queda fija ("Viene de la rutina de …"). Si tiene
+    un proyecto fuera de la cartera (datos viejos), aparece como "(fuera de tu cartera)"
+    y se conserva al guardar otros campos.
   - `responsables.insert` cuando la persona es nueva (nombre, tipo, organización,
     puesto).
   - **Sin cancelar** hasta que exista la columna del motivo (decisión 8). Una actividad
     cancelada desde otro lado se ve, pero no se edita.
 - **CSA `PRUEBA`:**
   - Los títulos y los nombres de personas nuevas se guardan con "[PRUEBA]".
-  - No ve proyectos: sus actividades quedan sin proyecto.
+  - Ve los clientes y proyectos de su propia rutina de prueba.
   - Las personas "[PRUEBA] …" no aparecen en las listas de los CSAs reales.
 - **En pantalla:**
-  - KPIs: abiertos, vencidos y "esperan conversación" (cualitativos, sin dato que los
-    verifique, vencidos o que vencen en los próximos 7 días; pregunta 18).
-  - Filtros: Todos (por omisión), Vencidos y por vencer (vencidos o en 7 días),
-    Verificables por dato (`verificacion = 'automatica'` o con `metrica_canonica`),
-    Cualitativos, De checklist y Cerrados.
-  - Tabla: acción con proyecto, cliente y origen; responsable; vence con "hace N días" /
-    "en N días" (las vencidas en negritas, sin rojo); métrica; estado. Un panel por fila
-    para ver y actualizar.
-  - Director: selector de CSA (sin `PRUEBA` por omisión) y todo en solo lectura.
-- **Después:** "Verificados solos" y el veredicto contra el dato de ventas; el copiloto.
+  - Tarjetas: Abiertos (pendiente, en proceso), Vencidos (abiertos con `vence` antes de
+    hoy, fecha de México) y Cumplidos. Respetan Rol, Persona y Proyecto, no Estado ni
+    "Solo vencidos". Clic = atajo: Abiertos → Pendiente + En proceso; Vencidos → lo mismo
+    más "Solo vencidos"; Cumplidos → Cumplida.
+  - Filtros, combinados con Y y guardados en la URL (`estado`, `rol`, `persona`,
+    `proyecto`, `vencidos`) para compartir o reabrir la vista:
+    - Estado (multiselección): Pendiente, En proceso, Cumplida, No cumplida. Por omisión
+      Pendiente + En proceso; ninguno marcado = los cuatro. "Cancelada" no se ofrece.
+    - Rol del responsable: Todos y los 8 roles.
+    - Persona responsable: Todas, las personas de sus actividades (nombre —
+      organización) y "Sin persona asignada".
+    - Proyecto: Todos, los proyectos de sus actividades y "Sin proyecto" (los compromisos
+      sueltos de Propuestas, p. ej. Tao).
+    - "Solo vencidos": `vence` antes de hoy.
+    - "Limpiar filtros" cuando algo difiere de lo de por omisión. Sin resultados:
+      "Ningún compromiso con estos filtros."
+  - Tabla: acción y su origen; cliente · proyecto (o solo el cliente, o "—");
+    responsable; vence con "hace N días" / "en N días" (las vencidas en negritas, sin
+    rojo); métrica; estado. Un panel por fila para ver y actualizar.
+  - Director: selector de CSA (sin `PRUEBA` por omisión), los mismos filtros con las
+    actividades de ese CSA, y todo en solo lectura.
+- **Después:** una lista "Origen" si vuelven a hacer falta las vistas por origen;
+  "Verificados solos" y el veredicto contra el dato de ventas; el copiloto.
 
 **3. Captura del semáforo semanal (sin mockup) · fase 3**
 
@@ -906,6 +947,29 @@ pendiente: "Revisar tablero de prueba".
    baja al aceptar o descartar. "Aceptar todo" en una nota con una tarjeta sin métrica se
    detiene ahí y lo dice.
 
+**Pasos de prueba de filtros, cliente/proyecto y reabrir saltadas (2 dic)** (cuenta
+`PRUEBA`):
+
+1. Las tarjetas dicen Abiertos · Vencidos · Cumplidos; "Esperan conversación" ya no está.
+2. Por omisión, Estado = Pendiente + En proceso (la lista ofrece exactamente los cuatro
+   estados). Clic en "Vencidos": se marca "Solo vencidos" y quedan solo las vencidas.
+3. Rol = Agencia: la lista y las tres tarjetas se reducen a compromisos de agencia.
+4. Persona = "[PRUEBA] Gerente de prueba": solo los de esa persona.
+5. Proyecto = "Sin proyecto": aparecen los compromisos sueltos aceptados en Propuestas.
+6. Estado = solo Cumplida: cerrados, de 25 en 25 ("Cargar más cerrados").
+7. Rutina: saltar una fila con motivo, "Reabrir" → confirmar → queda Pendiente con el
+   motivo precargado; cambiarlo y volver a saltar. En S48 no aparece "Reabrir".
+8. Combinar dos filtros, copiar la URL y abrirla en otra pestaña: la misma vista.
+   "Limpiar filtros" regresa todo.
+9. Propuestas: al revisar una propuesta cuyo `responsable_nombre` coincide con una persona
+   registrada, esa persona viene preseleccionada ("Sugerida por el nombre en la nota").
+10. Las filas de Compromisos muestran "Cliente · Proyecto", solo el cliente, o "—".
+11. Un compromiso suelto: "Cliente / proyecto" = "INFORMACION GENERAL" (grupo Grupo San
+    Carlos) → Guardar: la fila lo muestra y el filtro Proyecto lo encuentra. Luego
+    "Grupo San Carlos — todo el cliente" y después "Sin cliente ni proyecto": la fila sigue.
+12. Rutina: actividad derivada en "Junta con la agencia · INFORMACION GENERAL"; abrirla en
+    Compromisos: "Cliente / proyecto" fijo con "Viene de la rutina de INFORMACION GENERAL".
+
 **Pruebas unitarias (Karma/Jasmine):**
 
 - Fase 0: `semana.spec.ts` (incluidos los cambios de año), `errores.spec.ts` (una prueba
@@ -922,7 +986,11 @@ pendiente: "Revisar tablero de prueba".
 - Propuestas: `propuestas.logica.spec.ts` (agrupar por nota, banderas, instancias para
   evidencia, cartera, solo-lo-que-cambió con proyecto y cliente, validaciones, lo que
   propuso Claude), el hint `propuesta` en `errores.spec.ts` y fechas con hora.
-- Total: 88 pruebas, todas pasan contra los tipos generados.
+- Filtros y cliente/proyecto (2 dic): `compromisos.logica.spec.ts` reescrito (filtros en
+  la URL de ida y vuelta, estados, tarjetas y atajos, opciones de persona y proyecto,
+  "Cliente · Proyecto", opciones agrupadas, fuera de cartera, las tres columnas juntas,
+  derivada fija); reabrir saltadas; persona sugerida por nombre.
+- Total: 101 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta
@@ -998,19 +1066,15 @@ rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan
 
 12–14 resueltas el 26 nov (§0).
 
-15. **Reabrir una saltada.** La base confirmó hecha → pendiente. ¿También saltada →
-    pendiente? Por ahora "Reabrir" solo aparece en instancias hechas.
+15. ~~Reabrir una saltada.~~ Resuelta el 2 dic: sí, con las mismas reglas que una hecha.
 
 **De la fase 2 (compromisos construida)**
 
-16. **De dónde salen los proyectos en Compromisos.** El plan decía "lista madre"
-    (`Proyectos`/`Desarrolladores`). Apliqué la misma regla de la decisión 13: solo los
-    proyectos del CSA en su rutina de la semana en curso, opcional, nunca de `PRUEBA`.
-    ¿Así se queda, o Compromisos sí debe ofrecer toda la lista madre?
-17. **Filtro por omisión.** El mockup abre en "Vencidos y por vencer"; la pantalla abre en
-    "Todos" para que nada quede escondido. ¿Cuál prefieres?
-18. **"Esperan conversación".** Lo definí como abiertos cualitativos (sin dato que los
-    verifique) vencidos o que vencen en los próximos 7 días. ¿Es la regla?
+16. ~~De dónde salen los proyectos en Compromisos.~~ Resuelta el 2 dic: de la cartera del
+    CSA (su rutina), nunca texto libre.
+17. ~~Filtro por omisión.~~ Resuelta el 2 dic: Estado = Pendiente + En proceso.
+18. ~~"Esperan conversación".~~ Resuelta: la quitó Axel el 2 dic 2026; la tarjeta ahora es
+    Cumplidos.
 19. **Personas de prueba.** Las personas que crea `PRUEBA` llevan "[PRUEBA]" y se ocultan
     a los CSAs reales. `responsables` es una tabla global, así que quedan ahí hasta que
     las limpies junto con las actividades.

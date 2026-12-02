@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { ClienteConsolaService, escribirUna, leer } from './cliente-consola.service';
 import type { Cambios, Fila } from '../nucleo/tipos';
 import { exito, type Resultado } from '../nucleo/resultado';
+import { carteraDe, type Cartera } from '../nucleo/cartera';
 
 // Rutina: `rutina_instancias` (la genera la base cada lunes) y su catálogo.
 // La app solo actualiza instancias: hecha, saltada y casillas de la rutina diaria.
@@ -38,12 +39,7 @@ export type CatalogoRutina = Pick<
   'id' | 'clave' | 'nombre' | 'cadencia' | 'unidad' | 'dia_sugerido' | 'requiere_evidencia' | 'orden' | 'notas'
 >;
 
-/** Un proyecto que lleva el CSA, tal como aparece en su rutina (nombres de la lista madre). */
-export interface ProyectoDelCsa {
-  proyectoId: string;
-  proyectoNombre: string;
-  clienteNombre: string | null;
-}
+export type { ProyectoDelCsa } from '../nucleo/cartera';
 
 /** Cómo se cierra una instancia como hecha. */
 export interface CierreHecha {
@@ -95,41 +91,29 @@ export class RutinaRepo {
   }
 
   /**
-   * Hecha → pendiente. La base solo lo permite en la semana en curso y limpia
-   * `hecha_en` sola. La evidencia y la justificación se conservan.
+   * Hecha o saltada → pendiente. La base solo lo permite en la semana en curso
+   * y limpia `hecha_en` sola. Al reabrir una saltada se limpia `motivo_salto`
+   * (el motivo solo se exige mientras está saltada); la pantalla lo precarga.
+   * La evidencia y la justificación se conservan.
    */
-  reabrir(id: string): Promise<Resultado<InstanciaRutina>> {
-    return this.actualizar(id, { estatus: 'pendiente' });
+  reabrir(id: string, eraSaltada: boolean): Promise<Resultado<InstanciaRutina>> {
+    return this.actualizar(id, eraSaltada ? { estatus: 'pendiente', motivo_salto: null } : { estatus: 'pendiente' });
   }
 
   /**
-   * Los proyectos del CSA según sus filas de rutina de esa semana, sin repetir.
-   * Es la única fuente de proyectos para las actividades: nunca texto libre.
+   * La cartera del CSA (clientes y proyectos) según sus filas de rutina de esa
+   * semana. Es la única fuente de clientes y proyectos: nunca texto libre.
    */
-  async proyectosDeSemana(semana: string, csaNombre: string): Promise<Resultado<ProyectoDelCsa[]>> {
+  async carteraDeSemana(semana: string, csaNombre: string): Promise<Resultado<Cartera>> {
     const r = await leer(
       this.cliente
         .lectura('rutina_instancias')
         .select('proyecto_id, proyecto_nombre, cliente_nombre')
         .eq('semana', semana)
-        .eq('csa_nombre', csaNombre)
-        .not('proyecto_id', 'is', null),
+        .eq('csa_nombre', csaNombre),
     );
     if (!r.ok) return r;
-    const porId = new Map<string, ProyectoDelCsa>();
-    for (const f of r.datos) {
-      if (!f.proyecto_id || !f.proyecto_nombre || porId.has(f.proyecto_id)) continue;
-      porId.set(f.proyecto_id, {
-        proyectoId: f.proyecto_id,
-        proyectoNombre: f.proyecto_nombre,
-        clienteNombre: f.cliente_nombre,
-      });
-    }
-    const lista = [...porId.values()].sort(
-      (a, b) =>
-        (a.clienteNombre ?? '').localeCompare(b.clienteNombre ?? '') || a.proyectoNombre.localeCompare(b.proyectoNombre),
-    );
-    return exito(lista);
+    return exito(carteraDe(r.datos));
   }
 
   saltar(id: string, motivo: string): Promise<Resultado<InstanciaRutina>> {
