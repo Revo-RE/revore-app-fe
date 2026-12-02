@@ -100,6 +100,13 @@
     tbody tr:nth-child(even) { background: transparent; }
     tbody:nth-of-type(even) { background: var(--c-panel); }
     td { vertical-align: top; }
+
+    // Proyecto, Responsable, Vence, Métrica de éxito y Estado, centrados.
+    // (La fila de detalle es una sola celda, así que no le toca.)
+    th:nth-child(n + 2):nth-child(-n + 6),
+    td:nth-child(n + 2):nth-child(-n + 6) {
+      text-align: center;
+    }
   }
 
   &__accion { font-weight: 600; }
