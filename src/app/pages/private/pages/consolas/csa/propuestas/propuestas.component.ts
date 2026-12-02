@@ -7,6 +7,7 @@ import type { ErrorConsola } from '../../nucleo/errores';
 import { CSA_PRUEBA } from '../../nucleo/tipos';
 import { exito } from '../../nucleo/resultado';
 import { etiquetaFechaHora } from '../../nucleo/semana';
+import { GUIA_REVISION_CLAUDE } from '../../nucleo/enlaces';
 import { VistaCsaService } from '../../compartido/vista-csa.service';
 import { PropuestasPendientesService } from '../../compartido/propuestas-pendientes.service';
 import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.component';
@@ -112,6 +113,8 @@ export class PropuestasComponent {
   );
 
   protected readonly etiquetaFechaHora = etiquetaFechaHora;
+  /** Guía para programar la revisión (nucleo/enlaces.ts). */
+  protected readonly guia = GUIA_REVISION_CLAUDE;
 
   private solicitud = 0;
 

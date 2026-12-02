@@ -7,10 +7,9 @@
     color: var(--c-texto-2);
   }
 
-  &__pendiente {
-    margin-left: 6px;
-    color: var(--c-acero);
-    font-style: italic;
+  &__guia {
+    margin-left: 8px;
+    font-size: 12px;
   }
 
   &__resueltas,

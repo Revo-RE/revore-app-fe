@@ -25,12 +25,13 @@
       <span class="c-nota__tag">Última revisión de Claude</span>
       {{ etiquetaFechaHora(c.ejecutado_en) }} · {{ plural(c.notas_revisadas, 'nota', 'notas') }} ·
       {{ plural(c.propuestas_nuevas, 'propuesta', 'propuestas') }}
+      <a class="c-liga propuestas__guia" [href]="guia" target="_blank" rel="noopener noreferrer">Guía de configuración</a>
     </p>
   } @else if (corridaCargada()) {
     <p class="c-nota">
       @if (editable()) {
         Todavía no tienes una revisión programada.
-        <span class="propuestas__pendiente">Guía para programarla (próximamente)</span>
+        <a class="c-liga propuestas__guia" [href]="guia" target="_blank" rel="noopener noreferrer">Cómo activarla</a>
       } @else {
         Todavía no hay revisiones de {{ csa() }}.
       }

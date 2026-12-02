@@ -591,8 +591,10 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
   - `consolas_descartar_propuesta`: con motivo (la pantalla lo exige antes de enviar).
   - Sus errores (`P0001`, hint `propuesta`) se muestran tal cual, junto a la tarjeta.
 - **En pantalla** (pestaña "Propuestas", antes de "Compromisos", con contador):
-  - Encabezado: "Última revisión de Claude: fecha y hora · n notas · n propuestas", o
-    "Todavía no tienes una revisión programada" (la guía queda como marcador).
+  - Encabezado: "Última revisión de Claude: fecha y hora · n notas · n propuestas" con la
+    liga "Guía de configuración", o "Todavía no tienes una revisión programada" con
+    "Cómo activarla". Las dos llevan a la guía (constante `GUIA_REVISION_CLAUDE` en
+    `nucleo/enlaces.ts`), en pestaña nueva.
   - Pendientes agrupadas por nota, la reunión más reciente primero: título, fecha,
     "Abrir nota", "Aceptar todo".
   - Fila de evidencia: "Evidencia de: instancia" con selector (instancias de la semana en
@@ -1125,4 +1127,4 @@ rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan
 **Del panel de propuestas (2 dic)**
 
 20–21 resueltas el 2 dic: el staff lee todo (el CSA filtra por su `usuario_id`; el
-director, solo lectura) y la guía queda como marcador hasta que Axel mande la liga.
+director, solo lectura). La guía ya tiene liga (`nucleo/enlaces.ts`).
