@@ -12,11 +12,12 @@ export class PropuestasPendientesService {
 
   async refrescar(): Promise<void> {
     const perfil = this.sesion.perfil();
-    if (!perfil || perfil.rol !== 'csa' || !perfil.csa_nombre) {
+    if (!perfil || perfil.rol !== 'csa') {
       this.cuenta.set(0);
       return;
     }
-    const r = await this.repo.contarPendientes(perfil.csa_nombre);
+    // Siempre por usuario_id: la base deja a un CSA leer las propuestas de otros.
+    const r = await this.repo.contarPendientes(perfil.id);
     // Si falla, el contador no se muestra; la pantalla dirá el error al abrirla.
     this.cuenta.set(r.ok ? r.datos : 0);
   }

@@ -17,6 +17,7 @@ import {
   agruparPorNota,
   carteraDe,
   etiquetaInstancia,
+  filtroDePropuestas,
   instanciasParaEvidencia,
   type OpcionInstancia,
 } from './propuestas.logica';
@@ -132,12 +133,17 @@ export class PropuestasComponent {
 
   private async cargar(csa: string, semanaActual: string | null): Promise<void> {
     const n = ++this.solicitud;
+    const filtro = filtroDePropuestas(this.perfil(), csa);
+    if (!filtro) {
+      this.pendientes.set([]);
+      return;
+    }
     this.cargando.set(true);
     this.error.set(null);
 
     const [pendientes, corrida, instancias, catalogo] = await Promise.all([
-      this.repo.pendientes(csa),
-      this.repo.ultimaCorrida(csa),
+      this.repo.pendientes(filtro),
+      this.repo.ultimaCorrida(filtro),
       semanaActual ? this.rutina.instanciasDeSemana(semanaActual, csa) : Promise.resolve(exito<InstanciaRutina[]>([])),
       this.catalogo().length ? Promise.resolve(exito(this.catalogo())) : this.rutina.catalogo(),
     ]);
@@ -192,12 +198,12 @@ export class PropuestasComponent {
   }
 
   protected async cargarResueltas(): Promise<void> {
-    const csa = this.csa();
-    if (!csa) return;
+    const filtro = filtroDePropuestas(this.perfil(), this.csa());
+    if (!filtro) return;
     this.cargandoResueltas.set(true);
     this.errorResueltas.set(null);
     const desdeIso = new Date(Date.now() - DIAS_RESUELTAS * 86_400_000).toISOString();
-    const r = await this.repo.resueltas(csa, desdeIso, this.resueltas().length, POR_PAGINA);
+    const r = await this.repo.resueltas(filtro, desdeIso, this.resueltas().length, POR_PAGINA);
     this.cargandoResueltas.set(false);
     if (!r.ok) {
       this.errorResueltas.set(r.error);

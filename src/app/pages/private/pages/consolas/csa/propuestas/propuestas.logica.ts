@@ -1,5 +1,18 @@
 // Lógica pura del panel "Propuestas de Claude". Sin Angular ni Supabase.
-import type { CambiosPropuesta, Propuesta } from '../../datos/propuestas.repo';
+import type { CambiosPropuesta, DuenoPropuestas, Propuesta } from '../../datos/propuestas.repo';
+import type { PerfilConsola } from '../../nucleo/tipos';
+import { esDueno } from '../../nucleo/csa';
+
+/**
+ * Filtro de lectura: el CSA dueño ve solo lo suyo por `usuario_id` (la base le
+ * deja leer las de otros CSAs); el director, las del CSA elegido por nombre.
+ */
+export function filtroDePropuestas(perfil: PerfilConsola | null, csaNombre: string | null): DuenoPropuestas | null {
+  if (!perfil || !csaNombre) return null;
+  if (esDueno(perfil, csaNombre)) return { usuarioId: perfil.id };
+  if (perfil.rol === 'director') return { csaNombre };
+  return null;
+}
 import type { CatalogoRutina, InstanciaRutina, ProyectoDelCsa } from '../../datos/rutina.repo';
 import { textoONulo } from '../../nucleo/formularios';
 import { etiquetaRol } from '../../compartido/form-actividad/actividad.logica';

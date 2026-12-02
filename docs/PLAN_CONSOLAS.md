@@ -561,6 +561,12 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
   su última corrida (`propuestas_corridas`); sus instancias de la semana en curso (para
   ligar, para evidencia y para su cartera); las instancias de otra semana que una
   propuesta referencie (solo para el nombre). Director: la última corrida de cada CSA.
+- **Filtro de lectura (decisión 20, 2 dic):** las políticas `propuestas_claude_staff_lee`
+  y `propuestas_corridas_staff_lee` dejan a todo el staff leer todo. Por eso el CSA
+  siempre lee por `usuario_id` = el usuario conectado (propuestas, resueltas, última
+  corrida y el contador de la pestaña). El director lee por el `csa_nombre` elegido, en
+  solo lectura: la base le dejaría descartar, pero la pantalla no lo ofrece. Editar y
+  aceptar son solo del dueño (lo revisan las funciones).
 - **Escribe, solo con las cuatro funciones y la sesión del CSA dueño:**
   - `consolas_editar_propuesta`: solo las claves que cambiaron; `null` limpia
     (`instancia_id: null` = compromiso suelto).
@@ -1011,7 +1017,5 @@ rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan
 
 **Del panel de propuestas (2 dic)**
 
-20. **Lectura del director.** La pantalla asume que RLS deja al director leer
-    `propuestas_claude` y `propuestas_corridas` de todos los CSAs. Si no, verá el aviso
-    de permiso.
-21. **Guía para programar la revisión.** Queda como texto "próximamente"; falta la liga.
+20–21 resueltas el 2 dic: el staff lee todo (el CSA filtra por su `usuario_id`; el
+director, solo lectura) y la guía queda como marcador hasta que Axel mande la liga.

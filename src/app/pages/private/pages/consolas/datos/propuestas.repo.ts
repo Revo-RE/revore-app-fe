@@ -46,6 +46,14 @@ const COLUMNAS_CORRIDA = 'csa_nombre, ejecutado_en, notas_revisadas, propuestas_
 
 export type Corrida = Pick<Fila<'propuestas_corridas'>, 'csa_nombre' | 'ejecutado_en' | 'notas_revisadas' | 'propuestas_nuevas'>;
 
+/**
+ * De quién son las propuestas que se leen. La base deja a todo el staff leer
+ * todas; la pantalla filtra:
+ *   - el CSA, siempre por `usuario_id` = el usuario conectado;
+ *   - el director, por el `csa_nombre` que eligió (solo lectura).
+ */
+export type DuenoPropuestas = { usuarioId: string } | { csaNombre: string };
+
 /** Claves que acepta `consolas_editar_propuesta`. null limpia el campo. */
 export type CambiosPropuesta = Partial<
   Record<
@@ -66,13 +74,12 @@ export type CambiosPropuesta = Partial<
 export class PropuestasRepo {
   private readonly cliente = inject(ClienteConsolaService);
 
-  /** Pendientes del CSA, de la reunión más reciente a la más vieja. */
-  pendientes(csaNombre: string): Promise<Resultado<Propuesta[]>> {
+  /** Pendientes, de la reunión más reciente a la más vieja. */
+  pendientes(de: DuenoPropuestas): Promise<Resultado<Propuesta[]>> {
+    const base = this.cliente.lectura('propuestas_claude').select(COLUMNAS_PROPUESTA);
+    const filtrada = 'usuarioId' in de ? base.eq('usuario_id', de.usuarioId) : base.eq('csa_nombre', de.csaNombre);
     return leer(
-      this.cliente
-        .lectura('propuestas_claude')
-        .select(COLUMNAS_PROPUESTA)
-        .eq('csa_nombre', csaNombre)
+      filtrada
         .eq('estado', 'pendiente')
         .order('reunion_fecha', { ascending: false, nullsFirst: false })
         .order('creado_en'),
@@ -80,12 +87,11 @@ export class PropuestasRepo {
   }
 
   /** Resueltas (aceptadas o descartadas) desde una fecha, por páginas. */
-  resueltas(csaNombre: string, desdeIso: string, desde: number, cuantas: number): Promise<Resultado<Propuesta[]>> {
+  resueltas(de: DuenoPropuestas, desdeIso: string, desde: number, cuantas: number): Promise<Resultado<Propuesta[]>> {
+    const base = this.cliente.lectura('propuestas_claude').select(COLUMNAS_PROPUESTA);
+    const filtrada = 'usuarioId' in de ? base.eq('usuario_id', de.usuarioId) : base.eq('csa_nombre', de.csaNombre);
     return leer(
-      this.cliente
-        .lectura('propuestas_claude')
-        .select(COLUMNAS_PROPUESTA)
-        .eq('csa_nombre', csaNombre)
+      filtrada
         .in('estado', ['aceptada', 'descartada'])
         .gte('resuelto_en', desdeIso)
         .order('resuelto_en', { ascending: false })
@@ -93,26 +99,21 @@ export class PropuestasRepo {
     );
   }
 
-  contarPendientes(csaNombre: string): Promise<Resultado<number>> {
+  /** Pendientes del usuario conectado (el contador de la pestaña). */
+  contarPendientes(usuarioId: string): Promise<Resultado<number>> {
     return contar(
       this.cliente
         .lectura('propuestas_claude')
         .select('id', { count: 'exact', head: true })
-        .eq('csa_nombre', csaNombre)
+        .eq('usuario_id', usuarioId)
         .eq('estado', 'pendiente'),
     );
   }
 
-  ultimaCorrida(csaNombre: string): Promise<Resultado<Corrida | null>> {
-    return leer(
-      this.cliente
-        .lectura('propuestas_corridas')
-        .select(COLUMNAS_CORRIDA)
-        .eq('csa_nombre', csaNombre)
-        .order('ejecutado_en', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-    );
+  ultimaCorrida(de: DuenoPropuestas): Promise<Resultado<Corrida | null>> {
+    const base = this.cliente.lectura('propuestas_corridas').select(COLUMNAS_CORRIDA);
+    const filtrada = 'usuarioId' in de ? base.eq('usuario_id', de.usuarioId) : base.eq('csa_nombre', de.csaNombre);
+    return leer(filtrada.order('ejecutado_en', { ascending: false }).limit(1).maybeSingle());
   }
 
   /** La última corrida de cada CSA (para el director). */

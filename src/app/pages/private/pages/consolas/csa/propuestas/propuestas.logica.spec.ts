@@ -1,6 +1,8 @@
 import type { Propuesta } from '../../datos/propuestas.repo';
 import type { InstanciaRutina } from '../../datos/rutina.repo';
+import type { PerfilConsola } from '../../nucleo/tipos';
 import {
+  filtroDePropuestas,
   agruparPorNota,
   banderas,
   cambiosDePropuesta,
@@ -66,6 +68,16 @@ function inst(parcial: Partial<InstanciaRutina>): InstanciaRutina {
 }
 
 describe('consolas · propuestas (lógica)', () => {
+  it('el CSA lee solo lo suyo por usuario_id; el director, el CSA elegido por nombre', () => {
+    const csa: PerfilConsola = { id: 'u-1', correo: 'x@revore.mx', nombre: 'Gina', rol: 'csa', csa_nombre: 'Gina', activo: true };
+    const director: PerfilConsola = { ...csa, id: 'u-2', rol: 'director', csa_nombre: null };
+    expect(filtroDePropuestas(csa, 'Gina')).toEqual({ usuarioId: 'u-1' });
+    expect(filtroDePropuestas(csa, 'Carlos')).toBeNull();
+    expect(filtroDePropuestas(director, 'Gina')).toEqual({ csaNombre: 'Gina' });
+    expect(filtroDePropuestas(director, null)).toBeNull();
+    expect(filtroDePropuestas(null, 'Gina')).toBeNull();
+  });
+
   it('agrupa por nota, la reunión más reciente primero, con su evidencia aparte', () => {
     const grupos = agruparPorNota([
       prop({ id: 'a1', documento_id: 'vieja', reunion_fecha: '2026-11-20' }),
