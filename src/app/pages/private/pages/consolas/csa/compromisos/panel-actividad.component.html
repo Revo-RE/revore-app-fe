@@ -30,11 +30,11 @@
         <dt>Evidencia</dt>
         <dd><a class="c-liga" [href]="url" target="_blank" rel="noopener noreferrer">Abrir</a></dd>
       }
-      @if (actividad().detalle; as d) {
-        <dt>Detalle</dt>
-        <dd>{{ d }}</dd>
-      }
     </dl>
+    @if (actividad().detalle; as d) {
+      <h3 class="c-label panel__separado">Detalle</h3>
+      <app-detalle-actividad [texto]="d" />
+    }
   </div>
 
   <div class="panel__col">

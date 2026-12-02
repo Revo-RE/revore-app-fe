@@ -23,18 +23,54 @@
     <input class="c-input" type="text" maxlength="200" [disabled]="!editable()" [(ngModel)]="form.titulo" />
   </label>
 
+  <!-- Notas de Claude: solo lectura; no cambian al editar -->
+  @if (notas().length) {
+    <div class="tarjeta__notas" aria-label="Notas de Claude">
+      <span class="tarjeta__notas-titulo">Notas de Claude</span>
+      @for (n of notas(); track $index) {
+        @if (n.tipo !== 'escala') {
+          <span class="tarjeta__nota" [class.tarjeta__nota--atencion]="n.tipo === 'atencion'">{{ n.texto }}</span>
+        }
+      }
+    </div>
+    @for (n of notas(); track $index) {
+      @if (n.tipo === 'escala') {
+        <p class="c-nota c-nota--fuerte tarjeta__escala"><span class="c-nota__tag">Escalamiento</span>{{ n.texto }}</p>
+      }
+    }
+  }
+
   <div class="tarjeta__fila">
-    <label class="c-campo" [class.tarjeta__revisar]="banderas().rol">
-      <span>Rol del responsable @if (banderas().rol) {<em>· Claude lo supuso, revísalo</em>}</span>
+    <label class="c-campo" [class.tarjeta__revisar]="banderas().rol || banderas().dueno">
+      <span>
+        Rol del responsable
+        @if (falta().rol) {
+          <em class="tarjeta__falta">Falta</em>
+        } @else if (banderas().rol) {
+          <em>· Claude lo supuso, revísalo</em>
+        }
+      </span>
       <select class="c-input" [disabled]="!editable()" [(ngModel)]="form.responsableRol">
         <option value="">Sin rol</option>
         @for (r of roles; track r.valor) {
           <option [value]="r.valor">{{ r.etiqueta }}</option>
         }
       </select>
+      @if (mostrarNombresDeLaNota()) {
+        <small class="tarjeta__ayuda tarjeta__ayuda--arriba">
+          En la nota: <strong>{{ propuesta().responsable_nombre }}</strong>. Elige un rol y, si quieres, una persona.
+        </small>
+      }
     </label>
     <label class="c-campo" [class.tarjeta__revisar]="banderas().fecha">
-      <span>Vence @if (banderas().fecha) {<em>· fecha sugerida, revísala</em>}</span>
+      <span>
+        Vence
+        @if (falta().vence) {
+          <em class="tarjeta__falta">Falta</em>
+        } @else if (banderas().fecha) {
+          <em>· fecha inferida, revísala</em>
+        }
+      </span>
       <input class="c-input" type="date" [disabled]="!editable()" [(ngModel)]="form.vence" />
     </label>
   </div>
@@ -56,8 +92,15 @@
     </div>
   </div>
 
-  <label class="c-campo">
-    <span>Métrica de éxito</span>
+  <label class="c-campo" [class.tarjeta__revisar]="banderas().metrica">
+    <span>
+      Métrica de éxito
+      @if (falta().metrica) {
+        <em class="tarjeta__falta">Falta</em>
+      } @else if (banderas().metrica) {
+        <em>· la propuso Claude, revísala</em>
+      }
+    </span>
     <input class="c-input" type="text" maxlength="200" [disabled]="!editable()" [(ngModel)]="form.metricaExito" />
   </label>
 
@@ -97,17 +140,34 @@
     </select>
   </label>
 
-  <label class="c-campo">
-    <span>Detalle</span>
-    <textarea class="c-input" maxlength="2000" [disabled]="!editable()" [(ngModel)]="form.detalle"></textarea>
-  </label>
+  <!-- Detalle: se lee con sus etiquetas; se edita como texto -->
+  <div class="c-campo">
+    <span>
+      Detalle
+      @if (editable()) {
+        <button type="button" class="tarjeta__enlace" (click)="editandoDetalle.set(!editandoDetalle())">
+          {{ editandoDetalle() ? 'Ver con formato' : 'Editar detalle' }}
+        </button>
+      }
+    </span>
+    @if (editandoDetalle()) {
+      <textarea class="c-input tarjeta__detalle" maxlength="2000" [(ngModel)]="form.detalle"></textarea>
+    } @else if (form.detalle) {
+      <app-detalle-actividad [texto]="form.detalle" />
+    } @else if (!propuesta().cita) {
+      <p class="c-vacio">Sin detalle.</p>
+    }
+    @if (propuesta().cita; as cita) {
+      <app-detalle-actividad [cita]="cita" [urlNota]="propuesta().documento_url" />
+    }
+  </div>
 
   @if (editable()) {
     <div class="tarjeta__acciones">
       <button type="button" class="c-boton c-boton--secundario" [disabled]="ocupado()" (click)="guardar()">
         Guardar cambios
       </button>
-      <button type="button" class="c-boton" [disabled]="ocupado()" (click)="aceptar()">
+      <button type="button" class="c-boton" [disabled]="ocupado() || !completa()" (click)="aceptar()">
         {{ ocupado() ? 'Guardando…' : hayCambios() ? 'Guardar y aceptar' : 'Aceptar' }}
       </button>
       <button type="button" class="c-boton c-boton--secundario" [disabled]="ocupado()" (click)="descartando.set(true)">
@@ -117,6 +177,9 @@
         <span class="tarjeta__ok" role="status">{{ a }}</span>
       }
     </div>
+    @if (!completa()) {
+      <small class="tarjeta__ayuda tarjeta__ayuda--arriba">{{ avisoIncompleta }}</small>
+    }
 
     @if (descartando()) {
       <div class="tarjeta__descarte">

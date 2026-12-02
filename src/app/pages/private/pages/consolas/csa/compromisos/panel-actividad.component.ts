@@ -7,6 +7,7 @@ import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.co
 import { SelectorResponsableComponent } from '../../compartido/selector-responsable/selector-responsable.component';
 import { ROLES_RESPONSABLE, etiquetaRol, etiquetaTipo } from '../../compartido/form-actividad/actividad.logica';
 import { CARTERA_VACIA, type Cartera } from '../../nucleo/cartera';
+import { DetalleActividadComponent } from '../../compartido/detalle-actividad/detalle-actividad.component';
 import {
   ESTATUS_ASIGNABLES,
   UBICACION_NINGUNA,
@@ -28,7 +29,7 @@ import {
  */
 @Component({
   selector: 'app-panel-actividad',
-  imports: [FormsModule, AvisoErrorComponent, SelectorResponsableComponent],
+  imports: [FormsModule, AvisoErrorComponent, SelectorResponsableComponent, DetalleActividadComponent],
   templateUrl: './panel-actividad.component.html',
   styleUrl: './panel-actividad.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

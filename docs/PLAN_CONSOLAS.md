@@ -614,6 +614,30 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
     última corrida de cada CSA (sin `PRUEBA` por omisión).
 - **Rutina, por esta pantalla:** una fila pendiente con evidencia muestra la liga en la
   columna Evidencia, y el formulario de cierre arranca con ella.
+- **v2 (2 dic, migración `20261202020000_consolas_propuestas_v4`, reglas de Sebastián):**
+  - Una propuesta de actividad solo trae `titulo` seguro; `responsable_rol`, `vence` y
+    `metrica_exito` pueden venir vacíos (Claude ya no inventa fechas ni métricas). La
+    tarjeta marca "Falta" en cada uno y deshabilita "Aceptar" con "Completa responsable,
+    fecha y métrica para aceptar". "Guardar cambios" sigue disponible. "Aceptar todo" se
+    detiene en la primera tarjeta incompleta y la nombra.
+  - `flags` ("Notas de Claude"), bajo la acción, solo lectura (no cambian al editar):
+    neutras en gris ("Fecha inferida", "Métrica propuesta por Claude", "Rol supuesto",
+    "Interno Revo", "Depende de: …"); de atención con contorno marino ("Dueño por
+    definir", "Posible duplicado de: …", "Cliente sugerido: …", "Proyecto fuera de
+    cartera: …"); "Escala al director: …" como los escalamientos (nota marino fuerte).
+    Nunca naranja. También resaltan su campo (rol, fecha, métrica, proyecto).
+  - "Dueño por definir" (o rol vacío): junto al rol se muestran los nombres de la nota
+    para elegir un rol y, si se quiere, una persona.
+  - `cita`: debajo del detalle, como cita, con "Abrir nota". Al aceptar, la base la
+    copia al `detalle` de la actividad ("Cita de la nota: «…»").
+  - `detalle` con etiquetas ("Contexto:", "Qué incluye:", "Entregable:", "Depende de:")
+    se muestra como lista corta; sin etiquetas, como texto. Se edita como texto ("Editar
+    detalle").
+  - Si los compromisos de una nota traen "Interno Revo", la nota dice "Junta interna de
+    Revo" (en el encabezado y en vez de "Reunión fuera de tu rutina"); se aceptan como
+    compromisos sueltos.
+  - Compromisos: el detalle de la actividad se muestra igual, con "Cita de la nota" como
+    cita.
 
 **2. Compromisos y actividades (mockup 03) · fase 2, construida**
 
@@ -970,6 +994,20 @@ pendiente: "Revisar tablero de prueba".
 12. Rutina: actividad derivada en "Junta con la agencia · INFORMACION GENERAL"; abrirla en
     Compromisos: "Cliente / proyecto" fijo con "Viene de la rutina de INFORMACION GENERAL".
 
+**Pasos de prueba de Propuestas v2 (2 dic)** (cuenta `PRUEBA`). Antes, en claude.ai con
+el conector Revore_supabase (después del despliegue del MCP v3): una propuesta sin fecha
+ni métrica con "Fecha inferida"; otra con `responsable_rol` vacío, dos nombres en
+`responsable_nombre` y "Dueño por definir"; otra con "Interno Revo" y una `cita`.
+
+1. La tarjeta incompleta marca "Falta" en fecha y métrica, y "Aceptar" está deshabilitado
+   con "Completa responsable, fecha y métrica para aceptar".
+2. Llenar fecha y métrica y guardar: "Aceptar" se habilita. Aceptar: el compromiso aparece
+   en Compromisos con la cita en su detalle.
+3. "Dueño por definir": los nombres aparecen junto al rol vacío; elegir un rol y aceptar.
+4. Nota "Interno Revo": dice "Junta interna de Revo"; aceptarla como compromiso suelto.
+5. "Aceptar todo" en una nota con una tarjeta incompleta se detiene ahí y la nombra.
+6. Las notas de Claude siguen ahí después de editar campos.
+
 **Pruebas unitarias (Karma/Jasmine):**
 
 - Fase 0: `semana.spec.ts` (incluidos los cambios de año), `errores.spec.ts` (una prueba
@@ -990,7 +1028,10 @@ pendiente: "Revisar tablero de prueba".
   la URL de ida y vuelta, estados, tarjetas y atajos, opciones de persona y proyecto,
   "Cliente · Proyecto", opciones agrupadas, fuera de cartera, las tres columnas juntas,
   derivada fija); reabrir saltadas; persona sugerida por nombre.
-- Total: 101 pruebas, todas pasan contra los tipos generados.
+- Propuestas v2: notas de Claude (qué resaltan y cómo se clasifican), junta interna,
+  faltantes y aviso de incompleta; `detalle.logica.spec.ts` (etiquetas, continuaciones,
+  cita sin comillas, texto libre).
+- Total: 109 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta

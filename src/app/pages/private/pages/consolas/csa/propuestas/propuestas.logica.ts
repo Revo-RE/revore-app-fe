@@ -31,6 +31,8 @@ export interface GrupoNota {
   /** La propuesta de evidencia pendiente de esta nota, si hay. */
   evidencia: Propuesta | null;
   actividades: Propuesta[];
+  /** Sus compromisos traen "Interno Revo": es una junta interna. */
+  interna: boolean;
 }
 
 /** Agrupa por `documento_id`; la reunión más reciente primero (sin fecha al final). */
@@ -46,11 +48,15 @@ export function agruparPorNota(pendientes: Propuesta[]): GrupoNota[] {
         reunionFecha: p.reunion_fecha,
         evidencia: null,
         actividades: [],
+        interna: false,
       };
       grupos.set(p.documento_id, g);
     }
     if (p.tipo === 'evidencia') g.evidencia ??= p;
-    else g.actividades.push(p);
+    else {
+      g.actividades.push(p);
+      if (esInterna(p)) g.interna = true;
+    }
   }
   for (const g of grupos.values()) g.actividades.sort((a, b) => a.creado_en.localeCompare(b.creado_en));
   return [...grupos.values()].sort((a, b) => {
@@ -61,22 +67,63 @@ export function agruparPorNota(pendientes: Propuesta[]): GrupoNota[] {
   });
 }
 
-// ─── Lo que Claude marcó para revisar ──────────────────────────────────────
+// ─── Notas de Claude (flags) ───────────────────────────────────────────────
+
+function sinAcentos(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function tieneFlag(flags: readonly string[] | null, inicio: string): boolean {
+  const buscado = sinAcentos(inicio);
+  return (flags ?? []).some(f => sinAcentos(f).startsWith(buscado));
+}
+
+export type TipoFlag = 'neutral' | 'atencion' | 'escala';
+
+const FLAGS_DE_ATENCION = ['dueno por definir', 'posible duplicado de', 'cliente sugerido', 'proyecto fuera de cartera'];
+
+/**
+ * Cómo se muestra cada nota de Claude: neutral (contexto), atención (pide una
+ * decisión) o escala (como los escalamientos; nunca naranja).
+ */
+export function tipoDeFlag(flag: string): TipoFlag {
+  const f = sinAcentos(flag);
+  if (f.startsWith('escala al director')) return 'escala';
+  if (FLAGS_DE_ATENCION.some(a => f.startsWith(a))) return 'atencion';
+  return 'neutral';
+}
 
 export interface Banderas {
   rol: boolean;
   fecha: boolean;
+  metrica: boolean;
   cartera: boolean;
+  /** "Dueño por definir": la nota nombra a varios o a nadie; el CSA elige. */
+  dueno: boolean;
 }
 
-/** Claude deja avisos en `detalle`: "Rol supuesto", "Fecha sugerida", "fuera de la cartera". */
-export function banderas(detalle: string | null): Banderas {
+/**
+ * Qué campos resaltar. Sale de `flags`; en propuestas viejas, Claude dejaba los
+ * avisos en `detalle` ("Rol supuesto", "Fecha sugerida", "fuera de la cartera").
+ */
+export function banderas(flags: readonly string[] | null, detalle: string | null): Banderas {
   const t = (detalle ?? '').toLowerCase();
   return {
-    rol: t.includes('rol supuesto'),
-    fecha: t.includes('fecha sugerida'),
-    cartera: t.includes('fuera de la cartera'),
+    rol: tieneFlag(flags, 'Rol supuesto') || t.includes('rol supuesto'),
+    fecha: tieneFlag(flags, 'Fecha inferida') || t.includes('fecha sugerida'),
+    metrica: tieneFlag(flags, 'Métrica propuesta por Claude'),
+    cartera: tieneFlag(flags, 'Proyecto fuera de cartera') || t.includes('fuera de la cartera'),
+    dueno: tieneFlag(flags, 'Dueño por definir'),
   };
+}
+
+/** Compromiso de una junta interna de Revo: sin cliente, se acepta suelto. */
+export function esInterna(p: Pick<Propuesta, 'flags'>): boolean {
+  return tieneFlag(p.flags, 'Interno Revo');
 }
 
 // ─── Instancias y cartera ──────────────────────────────────────────────────
@@ -152,12 +199,24 @@ export function cambiosDePropuesta(p: Propuesta, f: FormPropuesta, cartera: Cart
   return cambios;
 }
 
-/** Al aceptar se crea la actividad: hacen falta los cuatro elementos. */
+export const AVISO_INCOMPLETA = 'Completa responsable, fecha y métrica para aceptar.';
+
+/** Lo que falta para poder aceptar (Claude ya no inventa fechas ni métricas). */
+export function faltantes(f: FormPropuesta): { rol: boolean; vence: boolean; metrica: boolean } {
+  return { rol: !f.responsableRol, vence: !f.vence, metrica: !f.metricaExito.trim() };
+}
+
+export function estaCompleta(f: FormPropuesta): boolean {
+  const falta = faltantes(f);
+  return !!f.titulo.trim() && !falta.rol && !falta.vence && !falta.metrica;
+}
+
+/** Al aceptar se crea la actividad: hacen falta los cuatro elementos (la base también lo exige). */
 export function validarParaAceptar(f: FormPropuesta): string | null {
   if (!f.titulo.trim()) return 'Falta la acción.';
-  if (!f.responsableRol) return 'Elige el rol del responsable.';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.vence)) return 'Elige la fecha compromiso.';
-  if (!f.metricaExito.trim()) return 'Falta la métrica de éxito.';
+  const falta = faltantes(f);
+  if (falta.rol || falta.vence || falta.metrica) return AVISO_INCOMPLETA;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.vence)) return 'La fecha no es válida.';
   return null;
 }
 

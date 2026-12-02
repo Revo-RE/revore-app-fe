@@ -2,14 +2,19 @@ import type { Propuesta } from '../../datos/propuestas.repo';
 import type { InstanciaRutina } from '../../datos/rutina.repo';
 import type { PerfilConsola } from '../../nucleo/tipos';
 import {
+  AVISO_INCOMPLETA,
   filtroDePropuestas,
   agruparPorNota,
   banderas,
   cambiosDePropuesta,
   camposOriginal,
   carteraDe,
+  esInterna,
+  estaCompleta,
+  faltantes,
   formDePropuesta,
   instanciasParaEvidencia,
+  tipoDeFlag,
   validarParaAceptar,
   validarParaGuardar,
 } from './propuestas.logica';
@@ -33,6 +38,8 @@ function prop(parcial: Partial<Propuesta>): Propuesta {
     vence: '2026-12-05',
     metrica_exito: 'Minuta enviada',
     detalle: null,
+    cita: null,
+    flags: [],
     estado: 'pendiente',
     original: null,
     editado_en: null,
@@ -92,10 +99,46 @@ describe('consolas · propuestas (lógica)', () => {
     expect(grupos[1].evidencia).toBeNull();
   });
 
-  it('lee las banderas que Claude deja en el detalle', () => {
-    expect(banderas('Rol supuesto: gerente. Fecha sugerida.')).toEqual({ rol: true, fecha: true, cartera: false });
-    expect(banderas('Proyecto fuera de la cartera')).toEqual({ rol: false, fecha: false, cartera: true });
-    expect(banderas(null)).toEqual({ rol: false, fecha: false, cartera: false });
+  it('lee qué resaltar de las notas de Claude (flags)', () => {
+    expect(banderas(['Rol supuesto', 'Fecha inferida', 'Métrica propuesta por Claude'], null)).toEqual({
+      rol: true,
+      fecha: true,
+      metrica: true,
+      cartera: false,
+      dueno: false,
+    });
+    expect(banderas(['Dueño por definir', 'Proyecto fuera de cartera: Torre Vieja'], null)).toEqual({
+      rol: false,
+      fecha: false,
+      metrica: false,
+      cartera: true,
+      dueno: true,
+    });
+    expect(banderas([], null)).toEqual({ rol: false, fecha: false, metrica: false, cartera: false, dueno: false });
+  });
+
+  it('las propuestas viejas traían los avisos en el detalle', () => {
+    const b = banderas(null, 'Rol supuesto: gerente. Fecha sugerida. Proyecto fuera de la cartera');
+    expect([b.rol, b.fecha, b.cartera]).toEqual([true, true, true]);
+  });
+
+  it('clasifica las notas: neutral, atención o escala', () => {
+    expect(tipoDeFlag('Fecha inferida')).toBe('neutral');
+    expect(tipoDeFlag('Interno Revo')).toBe('neutral');
+    expect(tipoDeFlag('Depende de: el render')).toBe('neutral');
+    expect(tipoDeFlag('Dueño por definir')).toBe('atencion');
+    expect(tipoDeFlag('Posible duplicado de: Enviar minuta')).toBe('atencion');
+    expect(tipoDeFlag('Cliente sugerido: Tao')).toBe('atencion');
+    expect(tipoDeFlag('Proyecto fuera de cartera: Torre')).toBe('atencion');
+    expect(tipoDeFlag('Escala al director: precio')).toBe('escala');
+  });
+
+  it('una nota con compromisos "Interno Revo" es junta interna', () => {
+    expect(esInterna(prop({ flags: ['Interno Revo'] }))).toBeTrue();
+    expect(esInterna(prop({ flags: ['Fecha inferida'] }))).toBeFalse();
+    const [g] = agruparPorNota([prop({ id: 'a', flags: ['Interno Revo'] }), prop({ id: 'b' })]);
+    expect(g.interna).toBeTrue();
+    expect(agruparPorNota([prop({})])[0].interna).toBeFalse();
   });
 
   it('para evidencia solo ofrece instancias pendientes sin evidencia', () => {
@@ -148,10 +191,19 @@ describe('consolas · propuestas (lógica)', () => {
   it('para aceptar pide los cuatro elementos; para guardar solo revisa la fecha', () => {
     const f = formDePropuesta(prop({}));
     expect(validarParaAceptar(f)).toBeNull();
-    expect(validarParaAceptar({ ...f, metricaExito: '' })).not.toBeNull();
-    expect(validarParaAceptar({ ...f, vence: '' })).not.toBeNull();
+    expect(validarParaAceptar({ ...f, metricaExito: '' })).toBe(AVISO_INCOMPLETA);
+    expect(validarParaAceptar({ ...f, vence: '' })).toBe(AVISO_INCOMPLETA);
+    expect(validarParaAceptar({ ...f, responsableRol: '' })).toBe(AVISO_INCOMPLETA);
+    expect(validarParaAceptar({ ...f, titulo: '' })).toBe('Falta la acción.');
     expect(validarParaGuardar({ ...f, vence: '' })).toBeNull();
     expect(validarParaGuardar({ ...f, vence: '5 dic' })).not.toBeNull();
+  });
+
+  it('marca lo que falta: Claude ya no inventa fecha ni métrica', () => {
+    const incompleta = formDePropuesta(prop({ vence: null, metrica_exito: null }));
+    expect(faltantes(incompleta)).toEqual({ rol: false, vence: true, metrica: true });
+    expect(estaCompleta(incompleta)).toBeFalse();
+    expect(estaCompleta({ ...incompleta, vence: '2026-12-10', metricaExito: 'Minuta enviada' })).toBeTrue();
   });
 
   it('muestra lo que propuso Claude con nombres legibles', () => {

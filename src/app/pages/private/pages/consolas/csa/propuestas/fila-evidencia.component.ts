@@ -96,7 +96,11 @@ function errorLocal(mensaje: string): ErrorConsola {
           </p>
         }
       } @else {
-        <p class="linea">Reunión fuera de tu rutina — sus compromisos van a Compromisos.</p>
+        @if (grupo().interna) {
+          <p class="linea">Junta interna de Revo — sus compromisos van a Compromisos como sueltos.</p>
+        } @else {
+          <p class="linea">Reunión fuera de tu rutina — sus compromisos van a Compromisos.</p>
+        }
         @if (editable()) {
           @if (eligiendo()) {
             <div class="fila">

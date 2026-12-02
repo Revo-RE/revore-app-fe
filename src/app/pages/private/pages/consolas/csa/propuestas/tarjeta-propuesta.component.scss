@@ -54,7 +54,59 @@
     margin: -6px 0 10px;
     font-size: 11px;
     color: var(--c-acero);
+
+    &--arriba { margin: 4px 0 8px; }
   }
+
+  // Notas de Claude: neutras (gris) o de atención (contorno marino). Nunca naranja.
+  &__notas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: -4px 0 12px;
+  }
+
+  &__notas-titulo {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c-acero);
+    margin-right: 2px;
+  }
+
+  &__nota {
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--c-borde);
+    background: var(--c-panel);
+    color: var(--c-texto-2);
+    font-size: 11px;
+
+    &--atencion {
+      border-color: var(--c-marino);
+      background: var(--c-fondo);
+      color: var(--c-marino);
+      font-weight: 600;
+    }
+  }
+
+  &__escala { margin: -4px 0 12px; }
+
+  // "Falta": el campo está vacío y se necesita para aceptar.
+  &__falta {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: var(--c-marino-oscuro);
+    color: #fff;
+    font-size: 10px;
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  &__detalle { min-height: 110px; }
 
   &__acciones {
     display: flex;

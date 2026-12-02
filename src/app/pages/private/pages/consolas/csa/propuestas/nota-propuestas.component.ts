@@ -51,9 +51,17 @@ import type { Cartera, GrupoNota, OpcionInstancia } from './propuestas.logica';
       <header class="cabeza">
         <div>
           <h3 class="titulo">{{ grupo().documentoTitulo }}</h3>
-          @if (fecha(); as f) {
-            <span class="fecha">Reunión del {{ f }}</span>
-          }
+          <span class="fecha">
+            @if (grupo().interna) {
+              Junta interna de Revo
+              @if (fecha()) {
+                ·
+              }
+            }
+            @if (fecha(); as f) {
+              Reunión del {{ f }}
+            }
+          </span>
         </div>
         <div class="acciones">
           <a class="c-boton c-boton--secundario c-boton--chico" [href]="grupo().documentoUrl" target="_blank" rel="noopener noreferrer">
@@ -129,8 +137,10 @@ export class NotaPropuestasComponent {
     } else {
       const tarjetas = this.tarjetas();
       for (let i = 0; i < tarjetas.length; i++) {
-        if (!(await tarjetas[i].aceptar({ silencioso: true }))) {
-          this.detenidoEn.set(`el compromiso ${i + 1} de ${tarjetas.length}: «${tarjetas[i].titulo()}»`);
+        const tarjeta = tarjetas[i];
+        if (!(await tarjeta.aceptar({ silencioso: true }))) {
+          const motivo = tarjeta.incompleta() ? ' (le faltan responsable, fecha o métrica)' : '';
+          this.detenidoEn.set(`el compromiso ${i + 1} de ${tarjetas.length}: «${tarjeta.titulo()}»${motivo}`);
           break;
         }
       }

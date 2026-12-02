@@ -7,11 +7,16 @@ import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.co
 import { SelectorResponsableComponent } from '../../compartido/selector-responsable/selector-responsable.component';
 import { ROLES_RESPONSABLE, buscarResponsable } from '../../compartido/form-actividad/actividad.logica';
 import { ResponsablesService } from '../../compartido/responsables.service';
+import { DetalleActividadComponent } from '../../compartido/detalle-actividad/detalle-actividad.component';
 import {
+  AVISO_INCOMPLETA,
   banderas,
   cambiosDePropuesta,
   camposOriginal,
+  estaCompleta,
+  faltantes,
   formDePropuesta,
+  tipoDeFlag,
   validarParaAceptar,
   validarParaGuardar,
   type Cartera,
@@ -29,7 +34,7 @@ function errorLocal(mensaje: string): ErrorConsola {
  */
 @Component({
   selector: 'app-tarjeta-propuesta',
-  imports: [FormsModule, AvisoErrorComponent, SelectorResponsableComponent],
+  imports: [FormsModule, AvisoErrorComponent, SelectorResponsableComponent, DetalleActividadComponent],
   templateUrl: './tarjeta-propuesta.component.html',
   styleUrl: './tarjeta-propuesta.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,7 +64,26 @@ export class TarjetaPropuestaComponent {
   protected motivo = '';
   protected readonly verOriginal = signal(false);
 
-  protected readonly banderas = computed(() => banderas(this.propuesta().detalle));
+  protected readonly banderas = computed(() => banderas(this.propuesta().flags, this.propuesta().detalle));
+  /** Notas de Claude, tal como llegaron (no cambian al editar). */
+  protected readonly notas = computed(() => (this.propuesta().flags ?? []).map(texto => ({ texto, tipo: tipoDeFlag(texto) })));
+  protected readonly avisoIncompleta = AVISO_INCOMPLETA;
+  protected readonly editandoDetalle = signal(false);
+
+  /** Lo que falta en el formulario tal como está ahora (se recalcula al escribir). */
+  protected falta() {
+    return faltantes(this.form);
+  }
+
+  protected completa(): boolean {
+    return estaCompleta(this.form);
+  }
+
+  /** "Dueño por definir" (o sin rol): los nombres de la nota junto al rol, para elegir. */
+  protected mostrarNombresDeLaNota(): boolean {
+    const nombres = this.propuesta().responsable_nombre;
+    return !!nombres && this.editable() && (this.banderas().dueno || !this.form.responsableRol);
+  }
 
   protected readonly opcionesInstancia = computed(() => {
     const lista = this.instancias();
@@ -119,6 +143,11 @@ export class TarjetaPropuestaComponent {
         }
       });
     });
+  }
+
+  /** Para "Aceptar todo": si se detiene aquí por datos faltantes. */
+  incompleta(): boolean {
+    return !estaCompleta(this.form);
   }
 
   /** Título que se muestra en "Aceptar todo" si se detiene aquí. */

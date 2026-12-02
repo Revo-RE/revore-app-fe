@@ -11,7 +11,7 @@ import { exito, type Resultado } from '../nucleo/resultado';
 
 // Un solo literal: supabase-js infiere el tipo de la fila desde este texto.
 const COLUMNAS_PROPUESTA =
-  'id, tipo, csa_nombre, semana, documento_id, documento_url, documento_titulo, reunion_fecha, instancia_id, cliente_nombre, proyecto_id, titulo, responsable_rol, responsable_nombre, vence, metrica_exito, detalle, estado, original, editado_en, editado_por, motivo_descarte, actividad_id, resuelto_en, creado_en';
+  'id, tipo, csa_nombre, semana, documento_id, documento_url, documento_titulo, reunion_fecha, instancia_id, cliente_nombre, proyecto_id, titulo, responsable_rol, responsable_nombre, vence, metrica_exito, detalle, cita, flags, estado, original, editado_en, editado_por, motivo_descarte, actividad_id, resuelto_en, creado_en';
 
 export type Propuesta = Pick<
   Fila<'propuestas_claude'>,
@@ -32,6 +32,10 @@ export type Propuesta = Pick<
   | 'vence'
   | 'metrica_exito'
   | 'detalle'
+  /** Frase textual de la nota que respalda el compromiso. Al aceptar, la base la copia al detalle. */
+  | 'cita'
+  /** Notas cortas de Claude ("Fecha inferida", "Dueño por definir", …). Solo lectura. */
+  | 'flags'
   | 'estado'
   | 'original'
   | 'editado_en'
