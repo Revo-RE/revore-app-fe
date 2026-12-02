@@ -3,10 +3,12 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -91,6 +93,17 @@ export class PanelInstanciaComponent {
   protected readonly formDerivadaAbierto = signal(false);
   protected readonly guardandoDerivada = signal(false);
   protected readonly errorDerivada = signal<ErrorConsola | null>(null);
+
+  constructor() {
+    // Si la instancia ya trae evidencia (p. ej. la nota aceptada desde Propuestas),
+    // el formulario de cierre arranca con esa liga.
+    effect(() => {
+      const i = this.instancia();
+      untracked(() => {
+        if (estatusDe(i) === 'pendiente' && i.evidencia_url && !this.evidenciaUrl) this.evidenciaUrl = i.evidencia_url;
+      });
+    });
+  }
 
   private readonly campoUrl = viewChild<ElementRef<HTMLInputElement>>('campoUrl');
   private readonly campoJustificacion = viewChild<ElementRef<HTMLTextAreaElement>>('campoJustificacion');

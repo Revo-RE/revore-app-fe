@@ -6,10 +6,13 @@ export interface ItemNav {
   ruta: string;
   roles: readonly RolConsola[];
   exacto?: boolean;
+  /** Muestra un contador junto a la etiqueta. */
+  contador?: 'propuestas';
 }
 
-/** Pestañas de la consola, en el orden del mockup. Cada fase agrega las suyas. */
+/** Pestañas de la consola. Cada fase agrega las suyas. */
 export const NAV_CONSOLA: readonly ItemNav[] = [
+  { etiqueta: 'Propuestas', ruta: `${RUTA_CONSOLAS}/csa/propuestas`, roles: ['csa', 'director'], contador: 'propuestas' },
   { etiqueta: 'Compromisos', ruta: `${RUTA_CONSOLAS}/csa/compromisos`, roles: ['csa', 'director'] },
   { etiqueta: 'Rutina', ruta: `${RUTA_CONSOLAS}/csa/rutina`, roles: ['csa', 'director'] },
 ];

@@ -26,10 +26,21 @@ export type TablaConsola = 'rutina_instancias' | 'actividades' | 'responsables';
  * Tablas que la app solo lee: catálogos del estándar, el directorio (en v1 las
  * altas las hace Axel) y lo que todavía no tiene pantalla que lo escriba.
  */
-export type TablaLectura = 'consola_usuarios' | 'rutina_catalogo' | 'escalamientos';
+export type TablaLectura =
+  | 'consola_usuarios'
+  | 'rutina_catalogo'
+  | 'escalamientos'
+  // Propuestas de Claude: la base rechaza escrituras directas; solo cambian por las funciones de abajo.
+  | 'propuestas_claude'
+  | 'propuestas_corridas';
 
 /** Funciones de la base que la app puede llamar. */
-export type FuncionConsola = 'consolas_semana_actual';
+export type FuncionConsola =
+  | 'consolas_semana_actual'
+  | 'consolas_editar_propuesta'
+  | 'consolas_evidencia_de_nota'
+  | 'consolas_aceptar_propuesta'
+  | 'consolas_descartar_propuesta';
 
 type Esquema = Database['public'];
 
@@ -90,6 +101,19 @@ async function resolver<R extends RespuestaBase>(consulta: PromiseLike<R>): Prom
 /** Lectura: traduce el error y regresa los datos tal cual. */
 export function leer<R extends RespuestaBase>(consulta: PromiseLike<R>): Promise<Resultado<DatosDe<R>>> {
   return resolver(consulta);
+}
+
+/** Conteo con `select('id', { count: 'exact', head: true })`: regresa solo el número. */
+export async function contar(
+  consulta: PromiseLike<{ count: number | null; error: unknown }>,
+): Promise<Resultado<number>> {
+  try {
+    const respuesta = await consulta;
+    if (respuesta.error) return fallo(traducirError(respuesta.error));
+    return exito(respuesta.count ?? 0);
+  } catch (e) {
+    return fallo(traducirError(e));
+  }
 }
 
 /**

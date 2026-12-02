@@ -27,6 +27,12 @@ export const consolasRoutes: Routes = [
             loadComponent: () => import('./csa/rutina/rutina.component').then(c => c.RutinaComponent),
           },
           {
+            path: 'csa/propuestas',
+            canActivate: [consolaRolGuard('csa', 'director')],
+            loadComponent: () =>
+              import('./csa/propuestas/propuestas.component').then(c => c.PropuestasComponent),
+          },
+          {
             path: 'csa/compromisos',
             canActivate: [consolaRolGuard('csa', 'director')],
             loadComponent: () =>

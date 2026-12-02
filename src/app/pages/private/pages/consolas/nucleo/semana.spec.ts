@@ -1,6 +1,8 @@
 import {
   compararSemanas,
   etiquetaDia,
+  etiquetaFecha,
+  etiquetaFechaHora,
   etiquetaMomento,
   etiquetaRango,
   fechaEnMexico,
@@ -77,6 +79,13 @@ describe('consolas · semana', () => {
     expect(etiquetaDia('2026-11-29')).toBe('dom 29');
     expect(etiquetaMomento('2026-11-25T18:05:00Z')).toBe('mié 25, 12:05');
     expect(etiquetaMomento('no-es-fecha')).toBe('');
+  });
+
+  it('arma fecha y fecha con hora', () => {
+    expect(etiquetaFecha('2026-12-02')).toBe('2 dic 2026');
+    expect(etiquetaFechaHora('2026-12-02')).toBe('2 dic 2026');
+    expect(etiquetaFechaHora('2026-12-02T15:15:00Z')).toBe('2 dic 2026, 09:15');
+    expect(etiquetaFechaHora('nada')).toBe('');
   });
 
   it('arma la etiqueta del rango', () => {

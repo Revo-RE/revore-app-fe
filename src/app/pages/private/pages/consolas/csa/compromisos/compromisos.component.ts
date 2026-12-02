@@ -111,10 +111,17 @@ export class CompromisosComponent {
     const r = await this.actividades.abiertasDeCsa(csa);
     if (n !== this.solicitud) return;
     this.cargando.set(false);
-    if (r.ok) this.abiertas.set(ordenarAbiertas(r.datos));
-    else {
+    if (!r.ok) {
       this.abiertas.set([]);
       this.error.set(r.error);
+      return;
+    }
+    this.abiertas.set(ordenarAbiertas(r.datos));
+    // `?actividad=<id>` (p. ej. "Ver compromiso" desde Propuestas): la abre.
+    const pedida = this.vista.parametros()?.get('actividad');
+    if (pedida && r.datos.some(a => a.id === pedida)) {
+      this.filtro.set('todos');
+      this.abierta.set(pedida);
     }
   }
 

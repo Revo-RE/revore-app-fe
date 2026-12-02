@@ -1,0 +1,82 @@
+.tarjeta {
+  border: 1px solid var(--c-borde);
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-top: 12px;
+  background: var(--c-fondo);
+
+  &__cabeza {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+
+    .c-label { margin: 0; }
+  }
+
+  &__enlace {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: 600 12px 'Inter', sans-serif;
+    color: var(--c-marino);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  &__original {
+    background: var(--c-panel);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+  }
+
+  &__fila {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  // Lo que Claude supuso: borde marino para que el CSA lo revise.
+  &__revisar {
+    border-left: 3px solid var(--c-marino);
+    padding-left: 8px;
+
+    em {
+      font-style: normal;
+      font-weight: 600;
+      color: var(--c-marino);
+    }
+  }
+
+  &__ayuda {
+    display: block;
+    margin: -6px 0 10px;
+    font-size: 11px;
+    color: var(--c-acero);
+  }
+
+  &__acciones {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  &__ok {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--c-marino);
+  }
+
+  &__descarte {
+    margin-top: 12px;
+    border-top: 1px solid var(--c-borde);
+    padding-top: 12px;
+  }
+
+  app-aviso-error {
+    display: block;
+    margin-top: 12px;
+  }
+}

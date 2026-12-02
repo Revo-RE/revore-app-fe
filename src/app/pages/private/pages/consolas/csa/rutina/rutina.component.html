@@ -160,8 +160,13 @@
                     {{ f.instancia.motivo_salto }}
                   }
                   @default {
+                    @if (f.instancia.evidencia_url; as url) {
+                      <a class="c-liga" [href]="url" target="_blank" rel="noopener noreferrer">Evidencia</a> ·
+                    }
                     @if (f.derivadas.length) {
                       {{ f.derivadas.length }} {{ f.derivadas.length === 1 ? 'actividad derivada' : 'actividades derivadas' }}
+                    } @else if (f.instancia.evidencia_url) {
+                      sin actividades derivadas
                     } @else {
                       —
                     }

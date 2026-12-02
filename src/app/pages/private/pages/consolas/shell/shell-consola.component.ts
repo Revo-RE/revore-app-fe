@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect, inject, untracked } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { SesionConsolaService } from '../nucleo/sesion-consola.service';
+import { PropuestasPendientesService } from '../compartido/propuestas-pendientes.service';
 import { ETIQUETA_ROL } from '../nucleo/tipos';
 import { etiquetaRango } from '../nucleo/semana';
 import { NAV_CONSOLA } from './navegacion';
@@ -47,4 +48,15 @@ export class ShellConsolaComponent {
     const perfil = this.perfil();
     return perfil ? NAV_CONSOLA.filter(item => item.roles.includes(perfil.rol)) : [];
   });
+
+  private readonly propuestas = inject(PropuestasPendientesService);
+  /** Propuestas pendientes del CSA conectado (0 para el director). */
+  protected readonly pendientes = this.propuestas.cuenta;
+
+  constructor() {
+    effect(() => {
+      this.perfil();
+      untracked(() => void this.propuestas.refrescar());
+    });
+  }
 }

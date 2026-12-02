@@ -1,0 +1,187 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { PropuestasRepo, type Propuesta } from '../../datos/propuestas.repo';
+import type { ProyectoDelCsa } from '../../datos/rutina.repo';
+import type { ErrorConsola } from '../../nucleo/errores';
+import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.component';
+import { SelectorResponsableComponent } from '../../compartido/selector-responsable/selector-responsable.component';
+import { ROLES_RESPONSABLE } from '../../compartido/form-actividad/actividad.logica';
+import {
+  banderas,
+  cambiosDePropuesta,
+  camposOriginal,
+  formDePropuesta,
+  validarParaAceptar,
+  validarParaGuardar,
+  type Cartera,
+  type FormPropuesta,
+  type OpcionInstancia,
+} from './propuestas.logica';
+
+function errorLocal(mensaje: string): ErrorConsola {
+  return { tipo: 'validacion', titulo: 'Falta un dato', mensaje };
+}
+
+/**
+ * Una actividad propuesta por Claude: se corrige, se guarda y se acepta o
+ * descarta. Solo cambia por las funciones de la base; nada es optimista.
+ */
+@Component({
+  selector: 'app-tarjeta-propuesta',
+  imports: [FormsModule, AvisoErrorComponent, SelectorResponsableComponent],
+  templateUrl: './tarjeta-propuesta.component.html',
+  styleUrl: './tarjeta-propuesta.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TarjetaPropuestaComponent {
+  private readonly repo = inject(PropuestasRepo);
+
+  readonly propuesta = input.required<Propuesta>();
+  readonly editable = input(false);
+  /** Instancias de la semana en curso del CSA para "Ligar a la rutina". */
+  readonly instancias = input<OpcionInstancia[]>([]);
+  readonly etiquetaInstancia = input<(id: string | null) => string>(id => id ?? '');
+  readonly cartera = input<Cartera>({ proyectos: [], clientes: [] });
+  readonly esPrueba = input(false);
+
+  readonly cambio = output<void>();
+
+  protected readonly roles = ROLES_RESPONSABLE;
+  protected form: FormPropuesta = formDePropuesta({} as Propuesta);
+  /** Persona registrada: solo se usa al aceptar (p_responsable_id). */
+  protected readonly responsableId = signal<string | null>(null);
+  protected readonly ocupado = signal(false);
+  protected readonly error = signal<ErrorConsola | null>(null);
+  protected readonly aviso = signal<string | null>(null);
+  protected readonly descartando = signal(false);
+  protected motivo = '';
+  protected readonly verOriginal = signal(false);
+
+  protected readonly banderas = computed(() => banderas(this.propuesta().detalle));
+
+  protected readonly opcionesInstancia = computed(() => {
+    const lista = this.instancias();
+    const actual = this.propuesta().instancia_id;
+    if (!actual || lista.some(o => o.id === actual)) return lista;
+    return [...lista, { id: actual, etiqueta: this.etiquetaInstancia()(actual) }];
+  });
+
+  protected readonly opcionesProyecto = computed<ProyectoDelCsa[]>(() => {
+    const lista = this.cartera().proyectos;
+    const p = this.propuesta();
+    if (!p.proyecto_id || lista.some(x => x.proyectoId === p.proyecto_id)) return lista;
+    return [...lista, { proyectoId: p.proyecto_id, proyectoNombre: 'Proyecto fuera de tu cartera', clienteNombre: p.cliente_nombre }];
+  });
+
+  protected readonly opcionesCliente = computed(() => {
+    const lista = this.cartera().clientes;
+    const actual = this.propuesta().cliente_nombre;
+    return actual && !lista.includes(actual) ? [...lista, actual] : lista;
+  });
+
+  protected readonly original = computed(() =>
+    camposOriginal(
+      this.propuesta().original,
+      id => this.opcionesProyecto().find(x => x.proyectoId === id)?.proyectoNombre ?? id,
+      id => this.etiquetaInstancia()(id),
+    ),
+  );
+
+  constructor() {
+    // Cada vez que llega la propuesta de la base, el formulario parte de ella.
+    effect(() => {
+      const p = this.propuesta();
+      untracked(() => (this.form = formDePropuesta(p)));
+    });
+  }
+
+  /** Título que se muestra en "Aceptar todo" si se detiene aquí. */
+  titulo(): string {
+    return this.form.titulo || this.propuesta().titulo || 'compromiso sin título';
+  }
+
+  protected alElegirProyecto(proyectoId: string): void {
+    this.form.proyectoId = proyectoId;
+    const proyecto = this.opcionesProyecto().find(x => x.proyectoId === proyectoId);
+    if (proyecto) this.form.clienteNombre = proyecto.clienteNombre ?? '';
+  }
+
+  protected hayCambios(): boolean {
+    return Object.keys(cambiosDePropuesta(this.propuesta(), this.form, this.cartera())).length > 0;
+  }
+
+  protected async guardar(): Promise<void> {
+    this.aviso.set(null);
+    const invalido = validarParaGuardar(this.form);
+    if (invalido) {
+      this.error.set(errorLocal(invalido));
+      return;
+    }
+    const cambios = cambiosDePropuesta(this.propuesta(), this.form, this.cartera());
+    if (!Object.keys(cambios).length) {
+      this.aviso.set('No hay cambios que guardar.');
+      return;
+    }
+    this.ocupado.set(true);
+    this.error.set(null);
+    const r = await this.repo.editar(this.propuesta().id, cambios);
+    this.ocupado.set(false);
+    if (!r.ok) {
+      this.error.set(r.error);
+      return;
+    }
+    this.aviso.set('Guardado.');
+    this.cambio.emit();
+  }
+
+  /**
+   * Acepta. Si hay cambios sin guardar, primero los guarda. Regresa si quedó
+   * aceptada. `silencioso` lo usa "Aceptar todo": recarga una sola vez al final.
+   */
+  async aceptar(opciones: { silencioso?: boolean } = {}): Promise<boolean> {
+    this.aviso.set(null);
+    const invalido = validarParaAceptar(this.form);
+    if (invalido) {
+      this.error.set(errorLocal(invalido));
+      return false;
+    }
+    this.ocupado.set(true);
+    this.error.set(null);
+    const cambios = cambiosDePropuesta(this.propuesta(), this.form, this.cartera());
+    const conCambios = Object.keys(cambios).length > 0;
+    if (conCambios) {
+      const guardado = await this.repo.editar(this.propuesta().id, cambios);
+      if (!guardado.ok) {
+        this.ocupado.set(false);
+        this.error.set(guardado.error);
+        return false;
+      }
+    }
+    const r = await this.repo.aceptar(this.propuesta().id, this.responsableId());
+    this.ocupado.set(false);
+    if (!r.ok) {
+      this.error.set(r.error);
+      // Los cambios sí quedaron guardados: que la tarjeta los muestre.
+      if (conCambios && !opciones.silencioso) this.cambio.emit();
+      return false;
+    }
+    if (!opciones.silencioso) this.cambio.emit();
+    return true;
+  }
+
+  protected async descartar(): Promise<void> {
+    if (!this.motivo.trim()) {
+      this.error.set(errorLocal('Escribe el motivo del descarte.'));
+      return;
+    }
+    this.ocupado.set(true);
+    this.error.set(null);
+    const r = await this.repo.descartar(this.propuesta().id, this.motivo.trim());
+    this.ocupado.set(false);
+    if (!r.ok) {
+      this.error.set(r.error);
+      return;
+    }
+    this.cambio.emit();
+  }
+}

@@ -37,7 +37,10 @@
           [routerLink]="item.ruta"
           routerLinkActive="activo"
           [routerLinkActiveOptions]="{ exact: !!item.exacto }"
-          >{{ item.etiqueta }}</a
+          >{{ item.etiqueta }}
+          @if (item.contador === 'propuestas' && pendientes() > 0) {
+            <span class="consola__contador" [attr.aria-label]="pendientes() + ' pendientes'">{{ pendientes() }}</span>
+          }</a
         >
       }
     </nav>

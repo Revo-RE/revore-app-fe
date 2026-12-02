@@ -1,0 +1,35 @@
+.propuestas {
+  &__cabeza { margin-bottom: 16px; }
+
+  &__sub {
+    margin: 0;
+    font-size: 14px;
+    color: var(--c-texto-2);
+  }
+
+  &__pendiente {
+    margin-left: 6px;
+    color: var(--c-acero);
+    font-style: italic;
+  }
+
+  &__resueltas,
+  &__revisiones {
+    margin-top: 28px;
+  }
+
+  &__tabla { margin-top: 12px; }
+
+  &__ver { margin-left: 8px; }
+
+  &__detalle {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--c-acero);
+  }
+
+  &__fecha { white-space: nowrap; }
+
+  &__mas { margin-top: 12px; }
+}

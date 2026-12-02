@@ -25,6 +25,12 @@ describe('consolas · traducirError', () => {
       expect(e.mensaje).toContain('Solo un director');
     });
 
+    it('propuesta: muestra el mensaje de la base tal cual', () => {
+      const e = traducirError(pg('P0001', 'Esa instancia ya tiene evidencia.', 'propuesta'));
+      expect(e.tipo).toBe('propuesta');
+      expect(e.mensaje).toBe('Esa instancia ya tiene evidencia.');
+    });
+
     it('el hint manda aunque el SQLSTATE sea otro, y tolera mayúsculas y espacios', () => {
       expect(traducirError(pg('XX000', 'x', ' Sellado ')).tipo).toBe('sellado');
     });

@@ -1,0 +1,136 @@
+<article class="tarjeta">
+  <header class="tarjeta__cabeza">
+    <span class="c-label">Compromiso propuesto</span>
+    @if (propuesta().editado_en) {
+      <span class="c-pill c-pill--en-curso">Editada</span>
+      <button type="button" class="tarjeta__enlace" (click)="verOriginal.set(!verOriginal())">
+        {{ verOriginal() ? 'Ocultar lo que propuso Claude' : 'Ver lo que propuso Claude' }}
+      </button>
+    }
+  </header>
+
+  @if (verOriginal()) {
+    <dl class="c-datos tarjeta__original">
+      @for (c of original(); track c.etiqueta) {
+        <dt>{{ c.etiqueta }}</dt>
+        <dd>{{ c.valor }}</dd>
+      }
+    </dl>
+  }
+
+  <label class="c-campo">
+    <span>Acción</span>
+    <input class="c-input" type="text" maxlength="200" [disabled]="!editable()" [(ngModel)]="form.titulo" />
+  </label>
+
+  <div class="tarjeta__fila">
+    <label class="c-campo" [class.tarjeta__revisar]="banderas().rol">
+      <span>Rol del responsable @if (banderas().rol) {<em>· Claude lo supuso, revísalo</em>}</span>
+      <select class="c-input" [disabled]="!editable()" [(ngModel)]="form.responsableRol">
+        <option value="">Sin rol</option>
+        @for (r of roles; track r.valor) {
+          <option [value]="r.valor">{{ r.etiqueta }}</option>
+        }
+      </select>
+    </label>
+    <label class="c-campo" [class.tarjeta__revisar]="banderas().fecha">
+      <span>Vence @if (banderas().fecha) {<em>· fecha sugerida, revísala</em>}</span>
+      <input class="c-input" type="date" [disabled]="!editable()" [(ngModel)]="form.vence" />
+    </label>
+  </div>
+
+  <div class="tarjeta__fila">
+    <label class="c-campo">
+      <span>Persona (según la nota)</span>
+      <input class="c-input" type="text" maxlength="120" [disabled]="!editable()" [(ngModel)]="form.responsableNombre" />
+    </label>
+    <div>
+      <app-selector-responsable [(valor)]="responsableId" [esPrueba]="esPrueba()" [deshabilitado]="!editable()" />
+      <small class="tarjeta__ayuda">La persona registrada se liga al aceptar.</small>
+    </div>
+  </div>
+
+  <label class="c-campo">
+    <span>Métrica de éxito</span>
+    <input class="c-input" type="text" maxlength="200" [disabled]="!editable()" [(ngModel)]="form.metricaExito" />
+  </label>
+
+  <div class="tarjeta__fila" [class.tarjeta__revisar]="banderas().cartera">
+    <label class="c-campo">
+      <span>Proyecto @if (banderas().cartera) {<em>· fuera de la cartera, revísalo</em>}</span>
+      <select
+        class="c-input"
+        [disabled]="!editable()"
+        [ngModel]="form.proyectoId"
+        (ngModelChange)="alElegirProyecto($event)"
+      >
+        <option value="">Ninguno</option>
+        @for (p of opcionesProyecto(); track p.proyectoId) {
+          <option [value]="p.proyectoId">{{ p.proyectoNombre }}{{ p.clienteNombre ? ' · ' + p.clienteNombre : '' }}</option>
+        }
+      </select>
+    </label>
+    <label class="c-campo">
+      <span>Cliente</span>
+      <select class="c-input" [disabled]="!editable() || !!form.proyectoId" [(ngModel)]="form.clienteNombre">
+        <option value="">Ninguno</option>
+        @for (c of opcionesCliente(); track c) {
+          <option [value]="c">{{ c }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  <label class="c-campo">
+    <span>Ligar a la rutina</span>
+    <select class="c-input" [disabled]="!editable()" [(ngModel)]="form.instanciaId">
+      <option value="">Compromiso suelto (sin rutina)</option>
+      @for (o of opcionesInstancia(); track o.id) {
+        <option [value]="o.id">{{ o.etiqueta }}</option>
+      }
+    </select>
+  </label>
+
+  <label class="c-campo">
+    <span>Detalle</span>
+    <textarea class="c-input" maxlength="2000" [disabled]="!editable()" [(ngModel)]="form.detalle"></textarea>
+  </label>
+
+  @if (editable()) {
+    <div class="tarjeta__acciones">
+      <button type="button" class="c-boton c-boton--secundario" [disabled]="ocupado()" (click)="guardar()">
+        Guardar cambios
+      </button>
+      <button type="button" class="c-boton" [disabled]="ocupado()" (click)="aceptar()">
+        {{ ocupado() ? 'Guardando…' : hayCambios() ? 'Guardar y aceptar' : 'Aceptar' }}
+      </button>
+      <button type="button" class="c-boton c-boton--secundario" [disabled]="ocupado()" (click)="descartando.set(true)">
+        Descartar
+      </button>
+      @if (aviso(); as a) {
+        <span class="tarjeta__ok" role="status">{{ a }}</span>
+      }
+    </div>
+
+    @if (descartando()) {
+      <div class="tarjeta__descarte">
+        <label class="c-campo">
+          <span>Motivo del descarte</span>
+          <textarea class="c-input" maxlength="1000" [(ngModel)]="motivo"></textarea>
+        </label>
+        <div class="tarjeta__acciones">
+          <button type="button" class="c-boton c-boton--chico" [disabled]="ocupado()" (click)="descartar()">
+            Descartar propuesta
+          </button>
+          <button type="button" class="c-boton c-boton--secundario c-boton--chico" (click)="descartando.set(false)">
+            Cancelar
+          </button>
+        </div>
+      </div>
+    }
+  }
+
+  @if (error(); as e) {
+    <app-aviso-error [error]="e" />
+  }
+</article>

@@ -1,0 +1,176 @@
+<section class="propuestas">
+  <header class="propuestas__cabeza">
+    <h2 class="c-titulo-seccion">Propuestas de Claude</h2>
+    <p class="propuestas__sub">
+      Claude revisa las notas de Gemini y propone. Nada se vuelve compromiso ni evidencia hasta que se acepta.
+      @if (csa(); as c) {
+        · {{ c }}
+      }
+    </p>
+  </header>
+
+  <app-selector-csa />
+
+  @if (sinCsaNombre()) {
+    <p class="c-nota c-nota--fuerte">
+      <span class="c-nota__tag">Directorio</span>
+      Tu usuario no tiene <strong>csa_nombre</strong> en consola_usuarios. Pide que lo completen.
+    </p>
+  } @else if (!editable() && csa()) {
+    <p class="c-nota"><span class="c-nota__tag">Solo lectura</span>Estás viendo las propuestas de {{ csa() }}.</p>
+  }
+
+  @if (corrida(); as c) {
+    <p class="c-nota">
+      <span class="c-nota__tag">Última revisión de Claude</span>
+      {{ etiquetaFechaHora(c.ejecutado_en) }} · {{ plural(c.notas_revisadas, 'nota', 'notas') }} ·
+      {{ plural(c.propuestas_nuevas, 'propuesta', 'propuestas') }}
+    </p>
+  } @else if (corridaCargada()) {
+    <p class="c-nota">
+      @if (editable()) {
+        Todavía no tienes una revisión programada.
+        <span class="propuestas__pendiente">Guía para programarla (próximamente)</span>
+      } @else {
+        Todavía no hay revisiones de {{ csa() }}.
+      }
+    </p>
+  }
+
+  @if (error(); as e) {
+    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="recargar()" />
+  } @else if (cargando() && !grupos().length) {
+    <p class="c-vacio">Cargando propuestas…</p>
+  } @else if (!grupos().length) {
+    @if (csa()) {
+      <p class="c-vacio">{{ editable() ? 'No tienes propuestas pendientes.' : csa() + ' no tiene propuestas pendientes.' }}</p>
+    }
+  } @else {
+    @for (g of grupos(); track g.documentoId) {
+      <app-nota-propuestas
+        [grupo]="g"
+        [editable]="editable()"
+        [instanciasLigables]="instanciasLigables()"
+        [opcionesEvidencia]="opcionesEvidencia()"
+        [etiquetaInstancia]="etiquetaInstancia()"
+        [cartera]="cartera()"
+        [esPrueba]="esPrueba()"
+        (cambio)="recargar()"
+      />
+    }
+  }
+
+  <!-- Resueltas -->
+  @if (csa()) {
+    <section class="propuestas__resueltas">
+      <button
+        type="button"
+        class="c-boton c-boton--secundario c-boton--chico"
+        [attr.aria-expanded]="resueltasAbiertas()"
+        (click)="alternarResueltas()"
+      >
+        {{ resueltasAbiertas() ? 'Ocultar resueltas' : 'Ver resueltas (últimos 30 días)' }}
+      </button>
+
+      @if (resueltasAbiertas()) {
+        @if (errorResueltas(); as e) {
+          <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="cargarResueltas()" />
+        } @else if (cargandoResueltas() && !resueltas().length) {
+          <p class="c-vacio">Cargando…</p>
+        } @else if (!resueltas().length) {
+          <p class="c-vacio">No hay propuestas resueltas en los últimos 30 días.</p>
+        } @else {
+          <table class="c-tabla propuestas__tabla">
+            <thead>
+              <tr>
+                <th>Propuesta</th>
+                <th>Nota</th>
+                <th>Resultado</th>
+                <th>Fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of resueltas(); track r.id) {
+                <tr>
+                  <td>
+                    @if (r.tipo === 'evidencia') {
+                      Evidencia de {{ etiquetaInstancia()(r.instancia_id) }}
+                    } @else {
+                      {{ r.titulo }}
+                    }
+                  </td>
+                  <td>
+                    <a class="c-liga" [href]="r.documento_url" target="_blank" rel="noopener noreferrer">
+                      {{ r.documento_titulo || 'Nota' }}
+                    </a>
+                  </td>
+                  <td>
+                    @if (r.estado === 'aceptada') {
+                      <span class="c-pill c-pill--hecha">Aceptada</span>
+                      @if (r.actividad_id; as id) {
+                        <a class="c-liga propuestas__ver" routerLink="/dashboard/consolas/csa/compromisos" [queryParams]="parametrosCompromiso(id)">
+                          Ver compromiso
+                        </a>
+                      } @else if (r.tipo === 'evidencia') {
+                        <span class="propuestas__detalle">La liga quedó como evidencia.</span>
+                      }
+                    } @else {
+                      <span class="c-pill c-pill--saltada">Descartada</span>
+                      @if (r.motivo_descarte; as m) {
+                        <span class="propuestas__detalle">{{ m }}</span>
+                      }
+                    }
+                  </td>
+                  <td class="propuestas__fecha">{{ r.resuelto_en ? etiquetaFechaHora(r.resuelto_en) : '' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          @if (hayMasResueltas()) {
+            <button
+              type="button"
+              class="c-boton c-boton--secundario c-boton--chico propuestas__mas"
+              [disabled]="cargandoResueltas()"
+              (click)="cargarResueltas()"
+            >
+              {{ cargandoResueltas() ? 'Cargando…' : 'Cargar más' }}
+            </button>
+          }
+        }
+      }
+    </section>
+  }
+
+  <!-- Director: la última revisión de cada CSA -->
+  @if (esDirector()) {
+    <section class="propuestas__revisiones">
+      <h3 class="c-label">Revisiones</h3>
+      @if (errorCorridas(); as e) {
+        <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="cargarCorridas()" />
+      } @else if (!corridasVisibles().length) {
+        <p class="c-vacio">Ningún CSA tiene revisiones todavía.</p>
+      } @else {
+        <table class="c-tabla">
+          <thead>
+            <tr>
+              <th>CSA</th>
+              <th>Última revisión</th>
+              <th>Notas</th>
+              <th>Propuestas</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of corridasVisibles(); track c.csa_nombre) {
+              <tr>
+                <td>{{ c.csa_nombre }}</td>
+                <td>{{ etiquetaFechaHora(c.ejecutado_en) }}</td>
+                <td>{{ c.notas_revisadas }}</td>
+                <td>{{ c.propuestas_nuevas }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
+</section>

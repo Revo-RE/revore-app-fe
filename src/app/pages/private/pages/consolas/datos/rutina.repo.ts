@@ -73,6 +73,12 @@ export class RutinaRepo {
     );
   }
 
+  /** Instancias por id (p. ej. las que referencia una propuesta de otra semana). */
+  async instanciasPorIds(ids: string[]): Promise<Resultado<InstanciaRutina[]>> {
+    if (!ids.length) return exito([]);
+    return leer(this.cliente.lectura('rutina_instancias').select(COLUMNAS_INSTANCIA).in('id', ids));
+  }
+
   /**
    * Marca hecha. Solo manda los campos que trae el cierre: no borra una
    * evidencia o justificación que ya estuviera guardada.

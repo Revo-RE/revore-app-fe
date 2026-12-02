@@ -126,6 +126,29 @@ export function etiquetaMomento(iso: string): string {
   return `${etiquetaDia(fechaEnMexico(instante))}, ${hora}`;
 }
 
+/** Ej. '2026-12-02' → '2 dic 2026'. */
+export function etiquetaFecha(fecha: string): string {
+  const [a, m, d] = fecha.slice(0, 10).split('-').map(Number);
+  return `${d} ${MESES[m - 1]} ${a}`;
+}
+
+/**
+ * Fecha y hora del centro de México, ej. '2 dic 2026, 09:15'. Si llega solo una
+ * fecha ('YYYY-MM-DD'), regresa solo la fecha.
+ */
+export function etiquetaFechaHora(valor: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return etiquetaFecha(valor);
+  const instante = new Date(valor);
+  if (isNaN(instante.getTime())) return '';
+  const hora = new Intl.DateTimeFormat('es-MX', {
+    timeZone: ZONA_MEXICO,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(instante);
+  return `${etiquetaFecha(fechaEnMexico(instante))}, ${hora}`;
+}
+
 /** Ej. '23–29 nov 2026', '26 oct – 1 nov 2026', '28 dic 2026 – 3 ene 2027'. */
 export function etiquetaRango(semana: string): string {
   const { lunes, domingo } = rangoDe(semana);

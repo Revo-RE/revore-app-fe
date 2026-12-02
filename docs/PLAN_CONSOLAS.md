@@ -1,8 +1,8 @@
 # Plan: Consolas del CSA y del Director en la plataforma
 
 **Estado:** aprobado con las decisiones del 25 y 26 nov 2026 (§0). Fases 0 y 1 aprobadas
-y probadas. Ajustes de la fase 1 y fase 2 (compromisos) construidos en la rama
-`consolas`, sin push, en revisión. · **Rama:** `consolas`
+y probadas. Ajustes de la fase 1, fase 2 (compromisos) y panel "Propuestas de Claude"
+(2 dic) construidos en la rama `consolas`, sin push, en revisión. · **Rama:** `consolas`
 
 **Qué es esto:** el plan para construir las consolas del CSA y del Director como un
 módulo nuevo de esta app Angular. Las consolas leen y escriben los cajones que ya están
@@ -211,7 +211,7 @@ llave maestra, no se sabe cuál es; el sellado ya impide que edite semanas pasad
 
 ### 3.1 Dónde vive
 
-`[0]` marca lo construido en la fase 0.
+`[0]`, `[1]`, `[2]` marcan la fase en que se construyó; `[P]`, el panel de propuestas (2 dic).
 
 ```
 src/app/pages/private/pages/consolas/
@@ -237,6 +237,7 @@ src/app/pages/private/pages/consolas/
 │   ├── actividades.repo.ts             [1] derivadas; [2] abiertas, cerradas (paginadas),
 │   │                                       crear y actualizar
 │   ├── responsables.repo.ts            [2] activos y alta (sin correo ni teléfono)
+│   ├── propuestas.repo.ts              [P] propuestas y corridas (lectura) y las 4 funciones
 │   ├── escalamientos.repo.ts           [1] vivos de un CSA (lectura); fase 5 escribe
 │   ├── semaforo.repo.ts                fase 3
 │   ├── expedientes.repo.ts             fase 3
@@ -249,11 +250,13 @@ src/app/pages/private/pages/consolas/
 │   ├── selector-csa/                   [1] selector de CSA del director
 │   ├── vista-csa.service.ts            [1] de quién es la consola y sus proyectos
 │   ├── responsables.service.ts         [1] lista de personas en caché
+│   ├── propuestas-pendientes.service.ts [P] contador de la pestaña "Propuestas"
 │   └── estilos/_consolas.scss          [0] tokens y clases; [1] notas, estados, campos;
 │                                           [2] KPIs y filtros
 ├── csa/
 │   ├── rutina/                         [1] pantalla, panel de instancia, lógica (+ spec)
 │   ├── compromisos/                    [2] pantalla, panel de actividad, lógica (+ spec)
+│   ├── propuestas/                     [P] pantalla, nota, fila de evidencia, tarjeta, lógica (+ spec)
 │   └── semaforo/ portafolio/ cliente/ plantillas/ estadisticas/
 ├── director/   portafolio/ escalamientos/
 └── configuracion/
@@ -269,6 +272,7 @@ Todas cuelgan de `/dashboard/consolas`:
 | — | `sin-acceso` | Para quien no tiene sesión de Supabase o fila activa | — | fuera del guard | 0 |
 | 1 | `csa/rutina` | Rutina de la semana | CSA 04 | csa, director | 1 |
 | 2 | `csa/compromisos` | Compromisos y actividades | CSA 03 | csa, director | 2 |
+| 2b | `csa/propuestas` | Propuestas de Claude (notas de Gemini), con contador de pendientes en la pestaña | instrucciones del 2 dic | csa, director | 2 dic |
 | 3 | `csa/semaforo` | Captura del semáforo semanal | sin mockup | por definir (pregunta 4) | 3 |
 | 4 | `csa/portafolio` | Portafolio | CSA 01 | csa, director | 3 |
 | 5 | `csa/cliente/:desarrolladorId` | Expediente del cliente | CSA 02 | csa, director | 3 |
@@ -344,10 +348,14 @@ Construida en la fase 0 (`datos/cliente-consola.service.ts`):
    - `tabla(nombre: TablaConsola)` (select, insert y update): `rutina_instancias`,
      `actividades`, `responsables`.
    - `lectura(nombre: TablaLectura)` (solo select): `consola_usuarios`,
-     `rutina_catalogo`, `escalamientos`. Aquí van los catálogos, el directorio y lo que
-     todavía no tiene pantalla que lo escriba. Las tablas madre (`Desarrolladores`,
-     `Proyectos`) no hacen falta: los proyectos salen de la rutina del CSA (decisión 13).
-   - `funcion(nombre: FuncionConsola)`: `consolas_semana_actual`.
+     `rutina_catalogo`, `escalamientos`, `propuestas_claude`, `propuestas_corridas`.
+     Aquí van los catálogos, el directorio y lo que la app no escribe directo. Las tablas
+     madre (`Desarrolladores`, `Proyectos`) no hacen falta: los proyectos salen de la
+     rutina del CSA (decisión 13).
+   - `funcion(nombre: FuncionConsola)`: `consolas_semana_actual`,
+     `consolas_editar_propuesta`, `consolas_evidencia_de_nota`,
+     `consolas_aceptar_propuesta`, `consolas_descartar_propuesta`. Las propuestas solo
+     cambian por estas cuatro funciones; la base rechaza cualquier UPDATE directo.
 3. **Sin borrar ni upsert:** `tabla()` regresa el query builder sin `delete` ni `upsert`
    y `lectura()` uno con solo `select`. Una prueba lo revisa al compilar.
 4. **Columnas explícitas:** cada `select` nombra sus columnas, sin `*`.
@@ -542,6 +550,48 @@ detalle técnico.
 - **Supuesto:** el generador ya aplica `rutina_proyectos_ajustes`; la pantalla no filtra
   con ella (pregunta 9).
 
+**2b. Propuestas de Claude · construida el 2 dic**
+
+Claude revisa las notas de Gemini del CSA y deja propuestas en `propuestas_claude`; no
+escribe en la rutina ni en actividades. Nada se vuelve compromiso ni evidencia hasta que el
+CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
+`20261202000000_consolas_propuestas_v2` y `20261202010000_consolas_propuestas_editables`.
+
+- **Lee:** pendientes del CSA; resueltas de los últimos 30 días (de 25 en 25, al abrir);
+  su última corrida (`propuestas_corridas`); sus instancias de la semana en curso (para
+  ligar, para evidencia y para su cartera); las instancias de otra semana que una
+  propuesta referencie (solo para el nombre). Director: la última corrida de cada CSA.
+- **Escribe, solo con las cuatro funciones y la sesión del CSA dueño:**
+  - `consolas_editar_propuesta`: solo las claves que cambiaron; `null` limpia
+    (`instancia_id: null` = compromiso suelto).
+  - `consolas_evidencia_de_nota`: "Usar como evidencia de…" en una nota sin evidencia.
+  - `consolas_aceptar_propuesta`: con `p_id` y, si se eligió, `p_responsable_id`. Si la
+    tarjeta tiene cambios sin guardar, primero se guardan.
+  - `consolas_descartar_propuesta`: con motivo (la pantalla lo exige antes de enviar).
+  - Sus errores (`P0001`, hint `propuesta`) se muestran tal cual, junto a la tarjeta.
+- **En pantalla** (pestaña "Propuestas", antes de "Compromisos", con contador):
+  - Encabezado: "Última revisión de Claude: fecha y hora · n notas · n propuestas", o
+    "Todavía no tienes una revisión programada" (la guía queda como marcador).
+  - Pendientes agrupadas por nota, la reunión más reciente primero: título, fecha,
+    "Abrir nota", "Aceptar todo".
+  - Fila de evidencia: "Evidencia de: instancia" con selector (instancias de la semana en
+    curso, pendientes y sin evidencia), Aceptar y Descartar; o "Reunión fuera de tu
+    rutina" con "Usar como evidencia de…". La evidencia siempre es la liga de la nota.
+    Aceptarla no marca la instancia hecha.
+  - Tarjeta por compromiso: acción, rol, persona según la nota, persona registrada
+    (opcional, se liga al aceptar), vence, métrica, proyecto y cliente (solo de la
+    cartera del CSA), "Ligar a la rutina" (instancias de la semana o "Compromiso suelto"),
+    detalle. Lo que Claude marcó en el detalle ("Rol supuesto", "Fecha sugerida", "fuera
+    de la cartera") se resalta. Insignia "Editada" con "Ver lo que propuso Claude".
+  - "Aceptar todo": evidencia y luego cada compromiso, en orden; se detiene en el primer
+    error y dice dónde.
+  - Resueltas: aceptadas (con "Ver compromiso", que abre la actividad en Compromisos) y
+    descartadas con su motivo.
+  - Director: selector de CSA, todo en solo lectura, y la tabla "Revisiones" con la
+    última corrida de cada CSA (sin `PRUEBA` por omisión).
+- **Rutina, por esta pantalla:** una fila pendiente con evidencia muestra la liga en la
+  columna Evidencia, y el formulario de cierre arranca con ella.
+
 **2. Compromisos y actividades (mockup 03) · fase 2, construida**
 
 - **Lee:**
@@ -702,6 +752,7 @@ reglas del LEEME de seguridad: RLS y políticas en la misma migración, vistas c
 | 0. Base | Ruta perezosa, shell, guards, sesión, capa de datos, traductor de errores, semanas, estilos, menú y sin-acceso | El CSA `PRUEBA` entra y ve su perfil y la semana de la base; un @revore.mx sin fila cae en "sin acceso"; `ng build` pasa | Aprobada (26 nov) |
 | 1. Rutina | Pantalla 1, con evidencia por URL | Con `PRUEBA`: marcar hecha, saltar y rutina diaria funcionan, y el candado de la base se ve bien (pasos abajo) | Aprobada (26 nov); ajustes (reabrir, proyecto opcional, persona) en revisión |
 | 2. Compromisos | Pantalla 2 y responsables, sin cancelar | Con `PRUEBA`: se crea y se cierra una actividad "[PRUEBA] …" con los 4 elementos | Construida, en revisión |
+| 2b. Propuestas | Panel "Propuestas de Claude" | Los 7 pasos de las instrucciones del 2 dic pasan con `PRUEBA` | Construida, en revisión |
 | 3. Semáforo, portafolio y expediente | Pantallas 3, 4 y 5 | Se captura un semáforo de `PRUEBA` y los datos coinciden con la base | — |
 | 4. Plantillas y estadísticas | Pantallas 6 y 7 | Se importa un checklist y se aplica a un proyecto de `PRUEBA` | — |
 | 5. Director | Pantallas 8, 9 y 10 | Un escalamiento manual de `PRUEBA` se agenda y se resuelve | — |
@@ -823,6 +874,32 @@ como CSA `PRUEBA`, semana `2026-S48`). Todo lo que se crea lleva "[PRUEBA]".
     "Incluir el CSA de prueba" se ven los de PRUEBA, sin "+ Actividad manual" ni
     formularios.
 
+**Pasos de prueba del panel "Propuestas"** (cuenta axel@revore.mx como CSA `PRUEBA`).
+Antes, en claude.ai con el conector Revore_supabase: proponer una evidencia para
+"Apertura Semanal" y dos actividades con una nota falsa (`documento_id`
+"prueba-panel-1", `documento_url` "https://example.com/nota-prueba-1"). Ya existe una
+pendiente: "Revisar tablero de prueba".
+
+1. **Editar.** Cambiar acción y fecha de una actividad → "Guardar cambios". Aparece
+   "Editada"; "Ver lo que propuso Claude" muestra lo original.
+2. **Compromiso suelto.** "Ligar a la rutina" = "Compromiso suelto (sin rutina)" →
+   Guardar → Aceptar. Aparece en Compromisos sin rutina ("manual"/"de junta"); en
+   Resueltas, "Ver compromiso" lo abre.
+3. **Ligada a la rutina.** Otra actividad a "Apertura Semanal" → Aceptar. En Rutina,
+   Apertura Semanal muestra 1 actividad derivada más.
+4. **Mover la evidencia.** En la fila de evidencia, cambiar a "Sesión con el director" →
+   Aceptar. En Rutina, esa fila muestra "Evidencia" (la liga de la nota) y sigue
+   Pendiente; al abrirla, la liga ya está en el formulario.
+5. **Usar como evidencia.** En una nota sin evidencia, "Usar como evidencia de…" → elegir
+   instancia → Usar. Aparece la fila "Evidencia de …" pendiente.
+6. **Descartar.** Sin motivo → aviso "Escribe el motivo del descarte."; con motivo → pasa a
+   Resueltas como Descartada, con su motivo.
+7. **Resuelta no se edita.** En Resueltas no hay controles de edición (y la base también
+   lo rechaza).
+8. **Contador y "Aceptar todo" (opcional).** La pestaña muestra el número de pendientes y
+   baja al aceptar o descartar. "Aceptar todo" en una nota con una tarjeta sin métrica se
+   detiene ahí y lo dice.
+
 **Pruebas unitarias (Karma/Jasmine):**
 
 - Fase 0: `semana.spec.ts` (incluidos los cambios de año), `errores.spec.ts` (una prueba
@@ -836,7 +913,10 @@ como CSA `PRUEBA`, semana `2026-S48`). Todo lo que se crea lleva "[PRUEBA]".
   elementos, [PRUEBA] en títulos y personas, alta de persona).
 - Fase 2: `compromisos.logica.spec.ts` (días al vencimiento, filtros, KPIs, orden,
   subtítulo, validación y solo-lo-que-cambió).
-- Total: 76 pruebas, todas pasan contra los tipos generados.
+- Propuestas: `propuestas.logica.spec.ts` (agrupar por nota, banderas, instancias para
+  evidencia, cartera, solo-lo-que-cambió con proyecto y cliente, validaciones, lo que
+  propuso Claude), el hint `propuesta` en `errores.spec.ts` y fechas con hora.
+- Total: 88 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta
@@ -928,3 +1008,10 @@ rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan
 19. **Personas de prueba.** Las personas que crea `PRUEBA` llevan "[PRUEBA]" y se ocultan
     a los CSAs reales. `responsables` es una tabla global, así que quedan ahí hasta que
     las limpies junto con las actividades.
+
+**Del panel de propuestas (2 dic)**
+
+20. **Lectura del director.** La pantalla asume que RLS deja al director leer
+    `propuestas_claude` y `propuestas_corridas` de todos los CSAs. Si no, verá el aviso
+    de permiso.
+21. **Guía para programar la revisión.** Queda como texto "próximamente"; falta la liga.

@@ -15,6 +15,7 @@ export type TipoError =
   | 'sellado'
   | 'candado'
   | 'escalamiento'
+  | 'propuesta'
   | 'validacion'
   | 'duplicado'
   | 'permiso'
@@ -180,6 +181,15 @@ export function traducirError(e: unknown): ErrorConsola {
   const restriccion = PATRON_RESTRICCION.exec(mensaje)?.[1];
 
   // 1. Triggers: el hint manda, sin importar el SQLSTATE.
+  // Las funciones de propuestas (hint 'propuesta') ya traen el mensaje para la
+  // persona, en español: se muestra tal cual.
+  if (hint === 'propuesta') {
+    return armar(
+      { tipo: 'propuesta', titulo: 'No se pudo', mensaje: mensaje || 'La base rechazó el cambio a la propuesta.' },
+      codigo,
+      mensaje,
+    );
+  }
   const porHint = POR_HINT[hint];
   if (porHint) return armar(porHint, codigo, mensaje);
 
