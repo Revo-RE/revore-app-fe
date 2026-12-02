@@ -92,13 +92,15 @@
 
   &__escala { margin: -4px 0 12px; }
 
-  // "Falta": el campo está vacío y se necesita para aceptar.
+  // "Falta": el campo está vacío y se necesita para aceptar. En naranja RevoRE por
+  // decisión de Axel (2 dic): es la excepción a "naranja solo en la barra del título".
+  // Texto marino oscuro para que se lea (blanco sobre naranja no da el contraste).
   &__falta {
     margin-left: 6px;
     padding: 0 6px;
     border-radius: 4px;
-    background: var(--c-marino-oscuro);
-    color: #fff;
+    background: var(--c-acento);
+    color: var(--c-marino-oscuro);
     font-size: 10px;
     font-style: normal;
     font-weight: 700;

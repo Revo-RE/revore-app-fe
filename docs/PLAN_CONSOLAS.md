@@ -485,6 +485,8 @@ detalle técnico.
 
 - **Naranja:** una sola barra de 3px por página, junto al título del encabezado de la
   consola. Los títulos de cada pantalla van en marino. Errores y avisos usan marino.
+  **Excepción (Axel, 2 dic):** las marcas "Falta" de las tarjetas de Propuestas van en
+  naranja RevoRE, con texto marino oscuro para que se lean.
 - **Semáforo:** verde, ámbar y rojo apagados del mockup (`#2F7D5B`, `#9C6F1E`,
   `#A8342F`). Están fuera de la paleta y siguen pendientes de aprobación (pregunta 10).
 - **Tipografía:** Inter, ya cargada en `src/theme/_fonts.scss`. Pesos: 800 títulos,
