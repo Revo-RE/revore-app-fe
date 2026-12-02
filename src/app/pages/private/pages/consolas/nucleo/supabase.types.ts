@@ -2037,6 +2037,7 @@ export type Database = {
       propuestas_claude: {
         Row: {
           actividad_id: string | null
+          cita: string | null
           cliente_nombre: string | null
           creado_en: string
           csa_nombre: string
@@ -2047,6 +2048,7 @@ export type Database = {
           editado_en: string | null
           editado_por: string | null
           estado: string
+          flags: string[]
           huella: string
           id: string
           instancia_id: string | null
@@ -2068,6 +2070,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           actividad_id?: string | null
+          cita?: string | null
           cliente_nombre?: string | null
           creado_en?: string
           csa_nombre: string
@@ -2078,6 +2081,7 @@ export type Database = {
           editado_en?: string | null
           editado_por?: string | null
           estado?: string
+          flags?: string[]
           huella: string
           id?: string
           instancia_id?: string | null
@@ -2098,6 +2102,7 @@ export type Database = {
         }
         Update: {
           actividad_id?: string | null
+          cita?: string | null
           cliente_nombre?: string | null
           creado_en?: string
           csa_nombre?: string
@@ -2108,6 +2113,7 @@ export type Database = {
           editado_en?: string | null
           editado_por?: string | null
           estado?: string
+          flags?: string[]
           huella?: string
           id?: string
           instancia_id?: string | null
@@ -2174,6 +2180,7 @@ export type Database = {
       propuestas_corridas: {
         Row: {
           csa_nombre: string
+          documentos: string[]
           ejecutado_en: string
           id: string
           nota: string | null
@@ -2184,6 +2191,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           csa_nombre: string
+          documentos?: string[]
           ejecutado_en?: string
           id?: string
           nota?: string | null
@@ -2193,6 +2201,7 @@ export type Database = {
         }
         Update: {
           csa_nombre?: string
+          documentos?: string[]
           ejecutado_en?: string
           id?: string
           nota?: string | null
@@ -3621,9 +3630,30 @@ export type Database = {
           unidad: string
         }[]
       }
+      consolas_mcp_mis_pendientes: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          cliente_nombre: string
+          estado: string
+          id: string
+          nota: string
+          origen: string
+          proyecto_nombre: string
+          responsable_rol: string
+          titulo: string
+          vence: string
+        }[]
+      }
+      consolas_mcp_notas_revisadas: {
+        Args: { p_dias?: number }
+        Returns: {
+          documento_id: string
+        }[]
+      }
       consolas_mcp_proponer: { Args: { p_propuestas: Json }; Returns: Json }
       consolas_mcp_registrar_corrida: {
         Args: {
+          p_documentos?: string[]
           p_nota?: string
           p_notas_revisadas: number
           p_propuestas_nuevas: number
