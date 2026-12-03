@@ -103,7 +103,7 @@
         <tbody>
           <tr>
             <td class="rutina__nombre">{{ f.catalogo?.nombre ?? 'Instancia' }}</td>
-            <td>
+            <td [attr.title]="tooltipUnidad(f)">
               {{ unidad(f).titulo }}
               @if (unidad(f).sub; as sub) {
                 <div class="rutina__sub-celda">{{ sub }}</div>

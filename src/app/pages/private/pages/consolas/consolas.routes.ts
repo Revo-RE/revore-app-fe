@@ -44,6 +44,12 @@ export const consolasRoutes: Routes = [
             loadComponent: () =>
               import('./director/estadisticas/estadisticas.component').then(c => c.EstadisticasComponent),
           },
+          {
+            path: 'director/configuracion',
+            canActivate: [consolaRolGuard('director')],
+            loadComponent: () =>
+              import('./director/configuracion/configuracion.component').then(c => c.ConfiguracionComponent),
+          },
           { path: '**', redirectTo: '' },
         ],
       },

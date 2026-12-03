@@ -1,0 +1,195 @@
+.config {
+  &__cabeza { margin-bottom: 14px; }
+
+  &__sub {
+    margin: 0;
+    max-width: 760px;
+    font-size: 14px;
+    color: var(--c-texto-2);
+  }
+
+  &__controles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 28px;
+    margin-bottom: 16px;
+  }
+
+  &__csa {
+    min-width: 220px;
+    margin: 0;
+  }
+
+  &__semanas {
+    .c-label { margin: 0 0 4px; display: block; }
+    .c-chips { margin: 0; }
+  }
+
+  // Una tarjeta por elemento del catálogo.
+  &__tarjeta {
+    margin-bottom: 14px;
+    padding: 16px 20px;
+  }
+
+  &__tarjeta-cabeza {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    margin-bottom: 10px;
+  }
+
+  &__nombre {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  &__unidad {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--c-acero);
+  }
+
+  &__cadencia {
+    font-size: 13px;
+    color: var(--c-texto-2);
+  }
+
+  &__bloque {
+    border-top: 1px solid var(--c-borde);
+    padding: 10px 0 4px;
+  }
+
+  &__bloque-cabeza {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+    font-size: 14px;
+  }
+
+  &__lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__linea {
+    display: grid;
+    grid-template-columns: minmax(160px, 1.2fr) minmax(160px, 2fr) minmax(110px, auto) minmax(140px, auto);
+    align-items: center;
+    gap: 6px 14px;
+    padding: 7px 0;
+    font-size: 13px;
+
+    & + & { border-top: 1px dashed var(--c-borde); }
+
+    &--select {
+      grid-template-columns: minmax(160px, 1.2fr) minmax(200px, 260px) minmax(140px, 1fr);
+    }
+
+    // No se genera esa semana: apagada, con el motivo.
+    &--apagada > :not(.config__motivo):not(select) { opacity: 0.5; }
+  }
+
+  &__etiqueta { font-weight: 600; }
+
+  &__proyectos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  &__proyecto {
+    padding: 1px 8px;
+    border: 1px solid var(--c-niebla);
+    border-radius: 999px;
+    font-size: 11px;
+    color: var(--c-texto-2);
+    white-space: nowrap;
+  }
+
+  &__cadencia-linea { color: var(--c-texto-2); }
+
+  &__select {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+
+  &__origen {
+    justify-self: start;
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--c-borde);
+    background: var(--c-panel);
+    color: var(--c-acero);
+    font-size: 11px;
+    font-weight: 600;
+
+    &--ajustado {
+      border-color: var(--c-marino);
+      background: var(--c-fondo);
+      color: var(--c-marino);
+      cursor: help;
+    }
+  }
+
+  &__motivo {
+    grid-column: 1 / -1;
+    font-size: 12px;
+    font-style: italic;
+    color: var(--c-acero);
+  }
+
+  &__evento {
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: var(--c-acero);
+  }
+
+  &__historial {
+    margin-top: 20px;
+
+    > summary {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+  }
+
+  &__marco { overflow-x: auto; }
+
+  &__tabla {
+    min-width: 760px;
+    td { vertical-align: top; }
+  }
+
+  &__reemplazada td { color: var(--c-acero); }
+
+  &__nota {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--c-acero);
+  }
+
+  // Aviso de éxito (los errores van en línea, nunca aquí).
+  &__aviso {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 20;
+    padding: 12px 18px;
+    border-radius: 8px;
+    background: var(--c-marino);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 6px 20px rgba(17, 27, 48, 0.2);
+  }
+}

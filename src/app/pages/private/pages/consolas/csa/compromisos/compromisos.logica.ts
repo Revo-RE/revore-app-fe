@@ -1,6 +1,6 @@
 // Lógica pura de Compromisos y actividades (mockup CSA 03). Sin Angular ni Supabase.
 import { SIN_VALOR, type Actividad, type CambiosActividad, type FilaOpciones } from '../../datos/actividades.repo';
-import type { Cartera } from '../../nucleo/cartera';
+import { esAgrupada, type Cartera } from '../../nucleo/cartera';
 import { esUrlValida, textoONulo } from '../../nucleo/formularios';
 import { ROLES_RESPONSABLE } from '../../compartido/form-actividad/actividad.logica';
 
@@ -332,9 +332,13 @@ export function columnasDeUbicacion(valor: string, cartera: Cartera, actual: Col
   return { cliente_nombre: null, proyecto_id: null, proyecto_nombre: null };
 }
 
-/** Si la actividad salió de una instancia con proyecto, su proyecto no se cambia aquí. */
+/**
+ * Si la actividad salió de una instancia de un proyecto, su proyecto no se
+ * cambia aquí. Una reunión agrupada (varios proyectos) no fija ninguno.
+ */
 export function proyectoDeRutina(a: Pick<Actividad, 'instancia'>): string | null {
-  return a.instancia?.proyecto_id ? (a.instancia.proyecto_nombre ?? 'su proyecto') : null;
+  if (!a.instancia || esAgrupada(a.instancia)) return null;
+  return a.instancia.proyecto_id ? (a.instancia.proyecto_nombre ?? 'su proyecto') : null;
 }
 
 // ─── Edición ───────────────────────────────────────────────────────────────

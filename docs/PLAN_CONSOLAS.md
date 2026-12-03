@@ -90,6 +90,17 @@ la marca y la idea de la pantalla de usuarios.
 | Semáforo con los colores de la app (`$aux-color`: success, warning, error). | Tokens `--c-verde`, `--c-ambar`, `--c-rojo` en `_consolas.scss`. Pregunta 10: resuelta para Estadísticas. |
 | La fila de PRUEBA se ve en Estadísticas (al final, apagada, "PRUEBA · cuenta de prueba") y nunca cuenta en las tarjetas. | Excepción a "el director no ve PRUEBA por omisión" para esta pestaña. |
 
+**3 dic 2026 (Configuración de la rutina):**
+
+| Decisión | Efecto en el plan |
+|---|---|
+| El director ajusta por CSA qué reuniones genera el sistema: agrupar proyectos de un cliente en una sola reunión, cambiar cadencias o dejar de generar una (migración `20261204000000_consolas_configuracion_rutina`). | Pantalla 7b, ruta `director/configuracion`, pestaña "Configuración" después de Estadísticas. |
+| Tres funciones, solo directores: `consolas_config_cartera`, `consolas_config_plan` y `consolas_config_guardar`. `rutina_config` (reglas vigentes y reemplazadas) solo se lee. | Errores `P0001` con hint `sin_acceso`, `config` o `semana`: se muestra el mensaje de la base. |
+| Los cambios aplican desde la próxima semana; la semana en curso nunca cambia. Nada se borra: una regla nueva reemplaza la anterior y queda en el historial. | La pantalla lo dice en el subtítulo y en cada confirmación. |
+| Una fila de la rutina puede cubrir varios proyectos (`rutina_instancias.proyecto_ids`) y saber qué regla la produjo (`config_id`). La app solo los lee. | Rutina: nombre de la reunión, cliente y "· N proyectos" con los nombres en el tooltip. La actividad derivada de una reunión agrupada elige uno de sus proyectos, o ninguno. La cartera (Compromisos y Propuestas) incluye los proyectos de `proyecto_ids`. |
+| Los nombres de esos proyectos salen de la lista madre `Proyectos` (solo `id` y `Nombre`). | `Proyectos` entra a `TablaLectura`. |
+| "Mini-sesión por disparador" no sale en el plan: la crea el CSA cuando ocurre. | Pregunta 3 resuelta. |
+
 ---
 
 ## 1. Lo que hay hoy
@@ -299,6 +310,7 @@ Todas cuelgan de `/dashboard/consolas`:
 | 5 | `csa/cliente/:desarrolladorId` | Expediente del cliente | CSA 02 | csa, director | 3 |
 | 6 | `csa/plantillas` | Plantillas: el estándar | CSA 05 | csa lee y aplica; director además importa | 4 |
 | 7 | `director/estadisticas` | Estadísticas (pestaña después de Rutina) | CSA 06 | director | 3 dic |
+| 7b | `director/configuracion` | Configuración de la rutina (pestaña después de Estadísticas) | instrucciones del 3 dic | director | 3 dic |
 | 8 | `director/portafolio` | Portafolio hoy | Director 1 | director | 5 |
 | 9 | `director/escalamientos` | Escalamientos | Director 2 | director | 5 |
 | 10 | `director/actividades` | Actividades (reusa la 2, sin filtro de CSA) | Director 4 | director | 5 |
@@ -369,14 +381,18 @@ Construida en la fase 0 (`datos/cliente-consola.service.ts`):
    - `tabla(nombre: TablaConsola)` (select, insert y update): `rutina_instancias`,
      `actividades`, `responsables`.
    - `lectura(nombre: TablaLectura)` (solo select): `consola_usuarios`,
-     `rutina_catalogo`, `escalamientos`, `propuestas_claude`, `propuestas_corridas`.
-     Aquí van los catálogos, el directorio y lo que la app no escribe directo. Las tablas
-     madre (`Desarrolladores`, `Proyectos`) no hacen falta: los proyectos salen de la
-     rutina del CSA (decisión 13).
+     `rutina_catalogo`, `escalamientos`, `propuestas_claude`, `propuestas_corridas`,
+     `rutina_config` y `Proyectos`. Aquí van los catálogos, el directorio y lo que la app
+     no escribe directo. Los proyectos de la cartera salen de la rutina del CSA
+     (decisión 13); de `Proyectos` solo se leen `id` y `Nombre`, para nombrar los
+     proyectos de una reunión agrupada (`proyecto_ids`). `Desarrolladores` no hace falta.
    - `funcion(nombre: FuncionConsola)`: `consolas_semana_actual`,
      `consolas_editar_propuesta`, `consolas_evidencia_de_nota`,
-     `consolas_aceptar_propuesta`, `consolas_descartar_propuesta`. Las propuestas solo
-     cambian por estas cuatro funciones; la base rechaza cualquier UPDATE directo.
+     `consolas_aceptar_propuesta`, `consolas_descartar_propuesta`,
+     `consolas_estadisticas`, `consolas_config_cartera`, `consolas_config_plan` y
+     `consolas_config_guardar`. Las propuestas solo cambian por sus cuatro funciones; la
+     base rechaza cualquier UPDATE directo. Las reglas de la rutina, solo por
+     `consolas_config_guardar`.
 3. **Sin borrar ni upsert:** `tabla()` regresa el query builder sin `delete` ni `upsert`
    y `lectura()` uno con solo `select`. Una prueba lo revisa al compilar.
 4. **Columnas explícitas:** cada `select` nombra sus columnas, sin `*`.
@@ -799,6 +815,45 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
   - Encabezados con las definiciones de la base como tooltip.
   - PRUEBA al final, apagada, "PRUEBA · cuenta de prueba"; nunca en las tarjetas.
 
+**7b. Configuración de la rutina, solo director · construida el 3 dic**
+
+- **Lee:** `rpc('consolas_config_plan', { p_usuario_id, p_semana })` para las 4 semanas
+  de la vista previa, `rpc('consolas_config_cartera', { p_usuario_id })`, `rutina_config`
+  del CSA (historial y precarga del diálogo), `rutina_catalogo` (nombres y elementos "por
+  disparador") y `consola_usuarios` (CSAs y nombres de quien cambió).
+- **Escribe:** solo `rpc('consolas_config_guardar', …)`: las reglas de un elemento para un
+  cliente (o para el CSA en los elementos de cartera). `[]` vuelve al estándar. Nunca
+  escribe `rutina_config` ni `proyecto_ids` / `config_id` de `rutina_instancias`.
+- **En pantalla:**
+  - Título "Configuración de la rutina" y el subtítulo con la semana desde la que aplican
+    los cambios.
+  - Selector de CSA (activos, PRUEBA al final; `?csa=` en la URL) y chips "Vista previa
+    de": la próxima semana (por omisión) y las 3 siguientes, con "S50 · 32 filas" (filas
+    que se generan).
+  - Una tarjeta por elemento del catálogo, en `orden`: nombre, unidad ("Por CSA", "Por
+    cliente", "Por proyecto"), cadencia del catálogo y día sugerido.
+    - Por CSA y por cliente: una línea con el select de cadencia y el chip de origen.
+      "Estándar" guarda `[]`; lo demás `[{ cadencia }]`. Antes de guardar, una
+      confirmación con "Motivo" opcional (máx. 300).
+    - Por proyecto: un bloque por cliente con sus reuniones (nombre, proyectos, cadencia,
+      origen) y el botón "Ajustar reuniones".
+    - Chip de origen: "Estándar" o "Ajustado por … · fecha", con el motivo en el tooltip.
+    - Filas que esa semana no se generan: apagadas, con el motivo ("No se genera", "Cada
+      2 semanas: no toca en S51", "Mensual: solo la primera semana del mes", "Según
+      contrato (…): no se genera").
+    - Al final, los elementos "por disparador", apagados: "La crea el CSA cuando ocurre".
+  - Diálogo "Ajustar reuniones" (elemento · cliente · CSA), precargado con las reglas
+    vigentes de `rutina_config`: "Una reunión por proyecto (estándar)", "Una sola reunión
+    para todo el cliente" (incluye proyectos futuros) o "Personalizada" (armador de
+    reuniones con proyectos, nombre opcional con el automático de placeholder, cadencia,
+    "+ Agregar reunión", la caja "Sin reunión" y "Siguen con su reunión propia").
+    "Aplicar también a" guarda lo mismo en los otros elementos por proyecto, una llamada
+    por elemento, y reporta cada resultado. Si algo falla, el diálogo se queda abierto
+    con el mensaje de la base.
+  - Al guardar: aviso "Guardado. Aplica desde 2026-S50." y se recarga el plan.
+  - "Historial de cambios" plegable: elemento, cliente, reunión, cadencia, desde, quién y
+    cuándo; las reemplazadas con "Reemplazada por … · fecha · motivo".
+
 ### Consola del Director (solo lo que no depende del estándar del director)
 
 **8. Portafolio hoy · fase 5**
@@ -1059,6 +1114,29 @@ ni métrica con "Fecha inferida"; otra con `responsable_rol` vacío, dos nombres
    la fila de PRUEBA. Al reabrirlo, sale de la cuenta.
 7. No hay botón del copiloto ni tarjeta "Proyectos en rojo".
 
+**Pasos de prueba de Configuración (3 dic)** (Axel = director; Valentina = CSA `PRUEBA`).
+Las reglas solo producen filas el lunes a las 6:00: cualquier regla de prueba en un CSA real
+se regresa al estándar el mismo día. Solo se quedan las pre-juntas que cargó Axel para
+Enrique y Gina.
+
+1. Director: la pestaña "Configuración" aparece después de Estadísticas. Valentina: no hay
+   pestaña, y las funciones desde su sesión responden "Solo los directores configuran la
+   rutina.".
+2. Enrique, vista previa S50: Pre-junta · Gran Ciudad es una reunión "Gran Ciudad" con 4
+   proyectos, "Ajustado por Axel (script)". Wrap y Junta con la agencia siguen con 4
+   reuniones cada una.
+3. Gina, S50: la pre-junta de Inverti muestra 3 reuniones ("TORRE MÉDICA ACUEDUCTO +
+   XELOZIA", "ACORDIA", "MEDICA COUNTRY"); Nova Habita, 1.
+4. Enrique · Wrap: "Una sola reunión para todo el cliente" con "Aplicar también a: Junta
+   con la agencia". La vista previa muestra 1 reunión en cada uno. Después, los dos de
+   vuelta a "Una reunión por proyecto (estándar)": 4 cada uno, y el historial muestra los
+   dos cambios y su reemplazo.
+5. Armador: un proyecto no se puede elegir en dos reuniones, y "Siguen con su reunión
+   propia" lista los que no se usaron.
+6. Gina · Delivery C-level · Inverti → "Cada 2 semanas": S50 sí, S51 apagada "no toca",
+   S52 sí. Regresarla a "Estándar".
+7. Pestaña Rutina (semana en curso): nada cambió.
+
 **Pruebas unitarias (Karma/Jasmine):**
 
 - Fase 0: `semana.spec.ts` (incluidos los cambios de año), `errores.spec.ts` (una prueba
@@ -1085,7 +1163,16 @@ ni métrica con "Fecha inferida"; otra con `responsable_rol` vacío, dos nombres
 - Estadísticas: `estadisticas.logica.spec.ts` (umbrales, porcentajes sin saltadas, colores
   y semana en curso neutra, borde de fila, chips sin semanas vacías, tarjetas sin PRUEBA,
   barras de 4 semanas, tooltips) y los hints `sin_acceso` / `semana` en `errores.spec.ts`.
-- Total: 118 pruebas, todas pasan contra los tipos generados.
+- Configuración: `configuracion.logica.spec.ts` (CSAs con PRUEBA al final, semanas de la
+  vista previa, chips con filas, opciones de cadencia por catálogo, "Estándar" = `[]`,
+  motivos de "no se genera", chip de origen, tarjetas y bloques, precarga desde las
+  reglas, proyectos usados en otra reunión, "Siguen con su reunión propia", nombre
+  automático, validación, `p_reuniones` con "Sin reunión", historial y la respuesta de
+  guardar); `cartera.spec.ts` (proyectos de `proyecto_ids` con nombre de la lista madre,
+  nunca el nombre de la reunión como proyecto); reuniones agrupadas en
+  `rutina.logica.spec.ts` y `compromisos.logica.spec.ts`; el hint `config` en
+  `errores.spec.ts`.
+- Total: 154 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta
@@ -1123,8 +1210,8 @@ rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan
 
 **De la rutina**
 
-3. **Mini-sesión por disparador.** ¿La crea el CSA a mano (insert en
-   `rutina_instancias`) o el generador?
+3. ~~Mini-sesión por disparador.~~ Resuelta el 3 dic: no sale en el plan; la crea el CSA
+   cuando ocurre.
 
 **Afectan pantallas concretas**
 
@@ -1152,9 +1239,9 @@ rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan
 10. ~~Colores del semáforo.~~ Resuelta el 3 dic para Estadísticas: los de la app
     (`$aux-color`). Rutina y Compromisos siguen sin semáforo.
 22. **Orden de pestañas del director.** Hoy: Propuestas · Compromisos · Rutina ·
-    Estadísticas (Estadísticas al final). Las instrucciones decían "Rutina · Compromisos ·
-    Estadísticas"; cambiar el orden de Rutina y Compromisos también lo cambia para el CSA.
-    ¿Se queda así?
+    Estadísticas · Configuración. Las instrucciones de Estadísticas y de Configuración
+    dicen "Rutina · Compromisos · Estadísticas · Configuración"; cambiar el orden de Rutina
+    y Compromisos también lo cambia para el CSA. ¿Se queda así?
 
 **Del repo**
 

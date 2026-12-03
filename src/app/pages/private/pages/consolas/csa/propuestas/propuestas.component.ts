@@ -19,6 +19,7 @@ import {
   carteraDe,
   etiquetaInstancia,
   filtroDePropuestas,
+  idsPorNombrar,
   instanciasParaEvidencia,
   type OpcionInstancia,
 } from './propuestas.logica';
@@ -77,7 +78,9 @@ export class PropuestasComponent {
   // ─── Derivados ──────────────────────────────────────────────────────────
 
   protected readonly grupos = computed(() => agruparPorNota(this.pendientes()));
-  protected readonly cartera = computed(() => carteraDe(this.instanciasSemana()));
+  /** Nombres (lista madre) de los proyectos que cubren las reuniones agrupadas. */
+  private readonly nombresProyectos = signal<ReadonlyMap<string, string>>(new Map());
+  protected readonly cartera = computed(() => carteraDe(this.instanciasSemana(), this.nombresProyectos()));
 
   private readonly etiquetas = computed(() => {
     const semanaActual = this.sesion.semanaActual();
@@ -161,11 +164,15 @@ export class PropuestasComponent {
     // Instancias que las propuestas referencian y no son de esta semana: solo para el nombre.
     const deEstaSemana = new Set(instancias.datos.map(i => i.id));
     const otras = [...new Set(pendientes.datos.map(p => p.instancia_id).filter((id): id is string => !!id && !deEstaSemana.has(id)))];
-    const otrasR = await this.rutina.instanciasPorIds(otras);
+    const [otrasR, nombres] = await Promise.all([
+      this.rutina.instanciasPorIds(otras),
+      this.rutina.nombresDeProyectos(idsPorNombrar(instancias.datos)),
+    ]);
     if (n !== this.solicitud) return;
 
     this.catalogo.set(catalogo.datos);
     this.instanciasSemana.set(instancias.datos);
+    this.nombresProyectos.set(nombres);
     this.instanciasOtras.set(otrasR.ok ? otrasR.datos : []);
     this.pendientes.set(pendientes.datos);
     this.corrida.set(corrida.datos);

@@ -24,6 +24,7 @@ import {
 } from '../../compartido/form-actividad/form-actividad.component';
 import { etiquetaRol } from '../../compartido/form-actividad/actividad.logica';
 import { estatusDe, validarHecha, validarSalto, type FilaRutina } from './rutina.logica';
+import { esAgrupada } from '../../nucleo/cartera';
 
 /** Errores tras los que conviene recargar la rutina: la fila cambió o ya no se puede tocar. */
 const RECARGAR_TRAS: ReadonlySet<ErrorConsola['tipo']> = new Set(['sellado', 'sin_efecto', 'duplicado']);
@@ -71,10 +72,25 @@ export class PanelInstanciaComponent {
     const iso = this.instancia().hecha_en;
     return iso ? etiquetaMomento(iso) : '';
   });
-  /** Una instancia de proyecto hereda su proyecto; no se elige otro. */
+  /** Reunión agrupada: cubre varios proyectos (`proyecto_ids`) y su nombre es el de la reunión. */
+  protected readonly agrupada = computed(() => esAgrupada(this.instancia()));
+  /**
+   * Una instancia de un solo proyecto hereda su proyecto; no se elige otro. El
+   * nombre sale de la cartera si se conoce (una regla puede ponerle nombre propio
+   * a la reunión), si no, el de la fila.
+   */
   protected readonly proyectoFijo = computed(() => {
     const i = this.instancia();
-    return i.proyecto_nombre ? { proyecto: i.proyecto_nombre, cliente: i.cliente_nombre } : null;
+    if (this.agrupada() || !i.proyecto_nombre) return null;
+    const enCartera = this.proyectos().find(p => p.proyectoId === i.proyecto_id);
+    return { proyecto: enCartera?.proyectoNombre ?? i.proyecto_nombre, cliente: i.cliente_nombre };
+  });
+  /** Proyectos que se ofrecen: en una reunión agrupada, solo los que cubre (o ninguno). */
+  protected readonly opcionesProyecto = computed(() => {
+    const i = this.instancia();
+    if (!this.agrupada()) return this.proyectos();
+    const ids = new Set(i.proyecto_ids ?? []);
+    return this.proyectos().filter(p => ids.has(p.proyectoId));
   });
 
   protected readonly etiquetaDia = etiquetaDia;
@@ -199,6 +215,7 @@ export class PanelInstanciaComponent {
 
   protected async crearDerivada(datos: DatosActividad): Promise<void> {
     const i = this.instancia();
+    const fijo = this.proyectoFijo();
     this.guardandoDerivada.set(true);
     this.errorDerivada.set(null);
     const r = await this.actividades.crear(
@@ -212,9 +229,11 @@ export class PanelInstanciaComponent {
         origen: 'rutina',
         instanciaId: i.id,
         csaNombre: i.csa_nombre,
-        // La instancia manda; el proyecto elegido solo aplica a filas sin proyecto.
-        proyectoId: i.proyecto_id ?? datos.proyecto?.proyectoId ?? null,
-        proyectoNombre: i.proyecto_nombre ?? datos.proyecto?.proyectoNombre ?? null,
+        // La instancia de un proyecto manda; en las demás (cliente, cartera o
+        // reunión agrupada) aplica el proyecto elegido, o ninguno.
+        ...(fijo
+          ? { proyectoId: i.proyecto_id, proyectoNombre: fijo.proyecto }
+          : { proyectoId: datos.proyecto?.proyectoId ?? null, proyectoNombre: datos.proyecto?.proyectoNombre ?? null }),
         clienteNombre: i.cliente_nombre ?? datos.proyecto?.clienteNombre ?? null,
       },
       this.creadoPor(),

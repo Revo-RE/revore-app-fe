@@ -8,7 +8,7 @@ import { textoONulo } from '../../nucleo/formularios';
 import { etiquetaRol } from '../../compartido/form-actividad/actividad.logica';
 import { unidadDe } from '../rutina/rutina.logica';
 
-export { carteraDe, type Cartera } from '../../nucleo/cartera';
+export { carteraDe, idsPorNombrar, type Cartera } from '../../nucleo/cartera';
 
 /**
  * Filtro de lectura: el CSA dueño ve solo lo suyo por `usuario_id` (la base le

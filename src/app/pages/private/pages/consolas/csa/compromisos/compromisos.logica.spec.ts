@@ -222,9 +222,19 @@ describe('consolas · compromisos (lógica)', () => {
     });
 
     it('una derivada de una instancia con proyecto no cambia de proyecto', () => {
-      const derivada = act({ instancia_id: 'i1', proyecto_id: 'p2', instancia: { proyecto_id: 'p2', proyecto_nombre: 'INFORMACION GENERAL' } });
+      const derivada = act({
+        instancia_id: 'i1',
+        proyecto_id: 'p2',
+        instancia: { proyecto_id: 'p2', proyecto_nombre: 'INFORMACION GENERAL', proyecto_ids: null },
+      });
       expect(proyectoDeRutina(derivada)).toBe('INFORMACION GENERAL');
-      expect(proyectoDeRutina(act({ instancia: { proyecto_id: null, proyecto_nombre: null } }))).toBeNull();
+      expect(proyectoDeRutina(act({ instancia: { proyecto_id: null, proyecto_nombre: null, proyecto_ids: null } }))).toBeNull();
+      // Reunión agrupada: no fija proyecto (la actividad elige uno de los que cubre, o ninguno).
+      const deAgrupada = act({
+        instancia_id: 'i2',
+        instancia: { proyecto_id: 'p1', proyecto_nombre: 'Gran Ciudad', proyecto_ids: ['p1', 'p2'] },
+      });
+      expect(proyectoDeRutina(deAgrupada)).toBeNull();
       expect(diferencias(derivada, { ...formDesde(derivada), ubicacion: 'ninguno' }, cartera)).toEqual({});
     });
   });

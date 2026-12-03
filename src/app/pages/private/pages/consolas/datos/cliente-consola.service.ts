@@ -32,7 +32,11 @@ export type TablaLectura =
   | 'escalamientos'
   // Propuestas de Claude: la base rechaza escrituras directas; solo cambian por las funciones de abajo.
   | 'propuestas_claude'
-  | 'propuestas_corridas';
+  | 'propuestas_corridas'
+  // Reglas de la rutina por CSA: solo cambian con consolas_config_guardar (directores).
+  | 'rutina_config'
+  // Lista madre de proyectos: solo id y Nombre, para nombrar los proyectos de una reunión agrupada.
+  | 'Proyectos';
 
 /** Funciones de la base que la app puede llamar. */
 export type FuncionConsola =
@@ -42,7 +46,11 @@ export type FuncionConsola =
   | 'consolas_aceptar_propuesta'
   | 'consolas_descartar_propuesta'
   // Estadísticas del director (solo directores; la base lo revisa).
-  | 'consolas_estadisticas';
+  | 'consolas_estadisticas'
+  // Configuración de la rutina (solo directores; la base lo revisa).
+  | 'consolas_config_cartera'
+  | 'consolas_config_plan'
+  | 'consolas_config_guardar';
 
 type Esquema = Database['public'];
 

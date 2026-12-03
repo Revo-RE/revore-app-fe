@@ -1,7 +1,9 @@
 // Traductor único de errores de la base para las consolas.
 //
 // Orden de revisión:
-//   1. `hint` de los triggers (P0001): 'sellado', 'candado', 'escalamiento'.
+//   1. `hint` de los triggers y funciones (P0001): 'sellado', 'candado',
+//      'escalamiento'; y los que traen su propio mensaje: 'propuesta',
+//      'sin_acceso', 'semana', 'config'.
 //   2. SQLSTATE con nombre de constraint: 23514 (CHECK) y 23505 (único).
 //   3. Permisos (42501 / RLS), fila no encontrada (PGRST116), sesión vencida y red.
 //   4. Cualquier otro: desconocido, con el código en el detalle técnico.
@@ -66,8 +68,9 @@ const POR_HINT: Record<string, Plantilla> = {
 /** Hints cuyo `message` ya es para la persona: se muestra tal cual (el texto de aquí es el respaldo). */
 const HINTS_CON_MENSAJE_PROPIO: Record<string, Plantilla> = {
   propuesta: { tipo: 'propuesta', titulo: 'No se pudo', mensaje: 'La base rechazó el cambio a la propuesta.' },
-  sin_acceso: { tipo: 'permiso', titulo: 'Sin acceso', mensaje: 'Solo los directores ven las estadísticas.' },
+  sin_acceso: { tipo: 'permiso', titulo: 'Sin acceso', mensaje: 'Solo los directores tienen acceso a esta pantalla.' },
   semana: { tipo: 'validacion', titulo: 'Semana no válida', mensaje: 'La base no acepta esa semana.' },
+  config: { tipo: 'validacion', titulo: 'No se guardó', mensaje: 'La base rechazó la configuración.' },
 };
 
 const POR_CHECK: Record<string, Plantilla> = {
@@ -189,7 +192,8 @@ export function traducirError(e: unknown): ErrorConsola {
 
   // 1. Triggers: el hint manda, sin importar el SQLSTATE.
   // Algunas funciones ya traen el mensaje para la persona, en español: se
-  // muestra tal cual (propuestas; estadísticas: sin_acceso y semana).
+  // muestra tal cual (propuestas; estadísticas y configuración: sin_acceso,
+  // semana y config).
   const conMensajePropio = HINTS_CON_MENSAJE_PROPIO[hint];
   if (conMensajePropio) {
     return armar({ ...conMensajePropio, mensaje: mensaje || conMensajePropio.mensaje }, codigo, mensaje);

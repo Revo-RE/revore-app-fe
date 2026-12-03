@@ -23,11 +23,13 @@ import {
   casillasBloqueadas,
   diasMarcados,
   estatusDe,
+  idsDeAgrupadas,
   leerDias,
   letraDeHoy,
   motivoSoloLectura,
   puedeReabrir,
   resumir,
+  tooltipProyectos,
   unidadDe,
   type FilaRutina,
   type LetraDia,
@@ -94,6 +96,8 @@ export class RutinaComponent {
   // ─── Datos ──────────────────────────────────────────────────────────────
 
   protected readonly filas = signal<FilaRutina[]>([]);
+  /** Nombres de los proyectos de las reuniones agrupadas (tooltip de "Unidad"). */
+  private readonly nombresProyectos = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly escalamientos = signal<EscalamientoVivo[]>([]);
   protected readonly cargando = signal(false);
   protected readonly error = signal<ErrorConsola | null>(null);
@@ -147,7 +151,10 @@ export class RutinaComponent {
     }
     this.catalogo = catalogo.datos;
 
-    const derivadas = await this.actividades.derivadasDe(instancias.datos.map(i => i.id));
+    const [derivadas, nombres] = await Promise.all([
+      this.actividades.derivadasDe(instancias.datos.map(i => i.id)),
+      this.rutina.nombresDeProyectos(idsDeAgrupadas(instancias.datos)),
+    ]);
     if (n !== this.solicitud) return;
     if (!derivadas.ok) {
       this.terminarConError(derivadas.error);
@@ -155,6 +162,7 @@ export class RutinaComponent {
     }
 
     this.filas.set(armarFilas(instancias.datos, catalogo.datos, derivadas.datos));
+    this.nombresProyectos.set(nombres);
     this.escalamientos.set(escalamientos.datos);
     this.cargando.set(false);
   }
@@ -268,6 +276,10 @@ export class RutinaComponent {
 
   protected unidad(fila: FilaRutina) {
     return unidadDe(fila.instancia);
+  }
+
+  protected tooltipUnidad(fila: FilaRutina): string | null {
+    return tooltipProyectos(fila.instancia, this.nombresProyectos());
   }
 
   protected dia(fila: FilaRutina): string {

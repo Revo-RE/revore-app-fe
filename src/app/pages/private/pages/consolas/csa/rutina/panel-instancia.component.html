@@ -43,7 +43,7 @@
     @if (editable()) {
       @if (formDerivadaAbierto()) {
         <app-form-actividad
-          [proyectos]="proyectos()"
+          [proyectos]="opcionesProyecto()"
           [proyectoFijo]="proyectoFijo()"
           [clienteFiltro]="instancia().cliente_nombre"
           [esPrueba]="esPrueba()"

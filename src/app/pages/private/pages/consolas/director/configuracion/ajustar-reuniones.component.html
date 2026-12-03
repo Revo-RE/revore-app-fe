@@ -1,0 +1,166 @@
+<dialog #dialogo class="ajuste" (cancel)="$event.preventDefault(); cancelar()" [attr.aria-label]="titulo()">
+  <h2 class="c-titulo-seccion">{{ titulo() }}</h2>
+  <p class="ajuste__sub">Aplica desde {{ desde() }}; la semana en curso no cambia.</p>
+
+  @if (cargando()) {
+    <p class="c-vacio">Cargando la configuración vigente…</p>
+  } @else if (errorCarga(); as e) {
+    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="cargar()" />
+  } @else {
+    @let b = borrador();
+
+    <fieldset class="ajuste__grupo">
+      <legend class="c-label">Reuniones</legend>
+      <label class="ajuste__opcion">
+        <input type="radio" name="modo" [checked]="b.modo === 'estandar'" (change)="elegirModo('estandar')" />
+        <span>Una reunión por proyecto (estándar)</span>
+      </label>
+      <label class="ajuste__opcion">
+        <input type="radio" name="modo" [checked]="b.modo === 'cliente'" (change)="elegirModo('cliente')" />
+        <span>
+          Una sola reunión para todo el cliente
+          <small class="ajuste__ayuda">Incluye los proyectos que se agreguen después.</small>
+        </span>
+      </label>
+      @if (b.modo === 'cliente') {
+        <label class="c-campo ajuste__sangria">
+          <span>Cadencia</span>
+          <select class="c-input" (change)="cambiarCadenciaCliente($any($event.target).value)">
+            @for (o of cadenciasCliente(); track o.valor) {
+              <option [value]="o.valor" [selected]="o.valor === b.cadenciaCliente">{{ o.etiqueta }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label class="ajuste__opcion">
+        <input type="radio" name="modo" [checked]="b.modo === 'personalizada'" (change)="elegirModo('personalizada')" />
+        <span>Personalizada</span>
+      </label>
+    </fieldset>
+
+    @if (b.modo === 'personalizada') {
+      <div class="ajuste__armador">
+        @if (!lista().length) {
+          <p class="c-vacio">El CSA no tiene proyectos de {{ clienteNombre() }} en su cartera.</p>
+        }
+
+        @for (r of b.reuniones; track $index; let i = $index) {
+          <div class="ajuste__reunion">
+            <div class="ajuste__reunion-cabeza">
+              <strong>Reunión {{ i + 1 }}</strong>
+              <button type="button" class="c-boton c-boton--secundario c-boton--chico" (click)="quitarReunion(i)">Quitar</button>
+            </div>
+            <fieldset class="ajuste__proyectos">
+              <legend>Proyectos</legend>
+              @for (p of lista(); track p.id) {
+                <label class="ajuste__proyecto" [class.ajuste__proyecto--usado]="usadoFuera(i, p.id)">
+                  <input
+                    type="checkbox"
+                    [checked]="r.proyectoIds.includes(p.id)"
+                    [disabled]="usadoFuera(i, p.id)"
+                    (change)="alternarProyecto(i, p.id)"
+                  />
+                  {{ p.nombre }}
+                </label>
+              }
+            </fieldset>
+            <div class="ajuste__campos">
+              <label class="c-campo">
+                <span>Nombre (opcional)</span>
+                <input
+                  class="c-input"
+                  type="text"
+                  maxlength="120"
+                  [value]="r.etiqueta"
+                  [placeholder]="nombreAuto(r)"
+                  (input)="cambiarEtiqueta(i, $any($event.target).value)"
+                />
+              </label>
+              <label class="c-campo">
+                <span>Cadencia</span>
+                <select class="c-input" (change)="cambiarCadencia(i, $any($event.target).value)">
+                  @for (o of cadenciasReunion(); track o.valor) {
+                    <option [value]="o.valor" [selected]="o.valor === r.cadencia">{{ o.etiqueta }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+          </div>
+        }
+
+        <button type="button" class="c-boton c-boton--secundario c-boton--chico" (click)="agregarReunion()">
+          + Agregar reunión
+        </button>
+
+        <div class="ajuste__reunion ajuste__reunion--sin">
+          <div class="ajuste__reunion-cabeza">
+            <strong>Sin reunión</strong>
+            <small class="ajuste__ayuda">Estos proyectos dejan de tener reunión (se guarda como «No se genera»).</small>
+          </div>
+          <fieldset class="ajuste__proyectos">
+            <legend class="ajuste__oculto">Proyectos sin reunión</legend>
+            @for (p of lista(); track p.id) {
+              <label class="ajuste__proyecto" [class.ajuste__proyecto--usado]="usadoFuera(-1, p.id)">
+                <input
+                  type="checkbox"
+                  [checked]="b.sinReunion.includes(p.id)"
+                  [disabled]="usadoFuera(-1, p.id)"
+                  (change)="alternarSinReunion(p.id)"
+                />
+                {{ p.nombre }}
+              </label>
+            }
+          </fieldset>
+        </div>
+
+        <p class="ajuste__siguen"><strong>Siguen con su reunión propia:</strong> {{ siguen() }}</p>
+      </div>
+    }
+
+    @if (otros().length) {
+      <fieldset class="ajuste__grupo">
+        <legend class="c-label">Aplicar también a</legend>
+        @for (o of otros(); track o.catalogoId) {
+          <label class="ajuste__opcion">
+            <input type="checkbox" [checked]="aplicarA().has(o.catalogoId)" (change)="alternarAplicar(o.catalogoId)" />
+            <span>{{ o.nombre }}</span>
+          </label>
+        }
+        <small class="ajuste__ayuda">
+          Se guardan las mismas reuniones en cada uno y reemplazan lo que tuvieran para {{ clienteNombre() }}.
+        </small>
+      </fieldset>
+    }
+
+    <label class="c-campo">
+      <span>Motivo (opcional)</span>
+      <textarea class="c-input" maxlength="300" [(ngModel)]="motivo" [disabled]="guardando()"></textarea>
+    </label>
+
+    @if (errorLocal(); as e) {
+      <app-aviso-error [error]="e" />
+    }
+
+    @if (resultados().length) {
+      <ul class="ajuste__resultados" aria-live="polite">
+        @for (r of resultados(); track r.catalogoId) {
+          <li [class.ajuste__resultado--error]="!r.ok">
+            <strong>{{ r.nombre }}:</strong> {{ r.texto }}
+            @if (r.error; as e) {
+              <app-aviso-error [error]="e" />
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+
+  <div class="ajuste__acciones">
+    <button type="button" class="c-boton c-boton--secundario" [disabled]="guardando()" (click)="cancelar()">
+      {{ algunoGuardado() ? 'Cerrar' : 'Cancelar' }}
+    </button>
+    <button type="button" class="c-boton" [disabled]="guardando() || cargando() || !!errorCarga()" (click)="guardar()">
+      {{ guardando() ? 'Guardando…' : 'Guardar' }}
+    </button>
+  </div>
+</dialog>

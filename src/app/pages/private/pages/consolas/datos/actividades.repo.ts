@@ -11,7 +11,7 @@ import { exito, type Resultado } from '../nucleo/resultado';
 // Un solo literal: supabase-js infiere el tipo, incluida la persona responsable y
 // el proyecto de la instancia de rutina de la que salió (si salió de una).
 const COLUMNAS_ACTIVIDAD =
-  'id, titulo, detalle, proyecto_id, proyecto_nombre, cliente_nombre, csa_nombre, responsable_id, responsable_rol, origen, instancia_id, bloque, vence, metrica_exito, metrica_canonica, verificacion, estatus, evidencia_url, actualizado_en, responsable:responsables(nombre, tipo, organizacion), instancia:rutina_instancias(proyecto_id, proyecto_nombre)';
+  'id, titulo, detalle, proyecto_id, proyecto_nombre, cliente_nombre, csa_nombre, responsable_id, responsable_rol, origen, instancia_id, bloque, vence, metrica_exito, metrica_canonica, verificacion, estatus, evidencia_url, actualizado_en, responsable:responsables(nombre, tipo, organizacion), instancia:rutina_instancias(proyecto_id, proyecto_nombre, proyecto_ids)';
 
 export type Actividad = Pick<
   Fila<'actividades'>,
@@ -36,7 +36,7 @@ export type Actividad = Pick<
   | 'actualizado_en'
 > & {
   responsable: Pick<Fila<'responsables'>, 'nombre' | 'tipo' | 'organizacion'> | null;
-  instancia: Pick<Fila<'rutina_instancias'>, 'proyecto_id' | 'proyecto_nombre'> | null;
+  instancia: Pick<Fila<'rutina_instancias'>, 'proyecto_id' | 'proyecto_nombre' | 'proyecto_ids'> | null;
 };
 
 export const ESTATUS_ABIERTOS = ['pendiente', 'en_proceso'] as const;

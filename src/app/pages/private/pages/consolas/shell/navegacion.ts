@@ -16,4 +16,5 @@ export const NAV_CONSOLA: readonly ItemNav[] = [
   { etiqueta: 'Compromisos', ruta: `${RUTA_CONSOLAS}/csa/compromisos`, roles: ['csa', 'director'] },
   { etiqueta: 'Rutina', ruta: `${RUTA_CONSOLAS}/csa/rutina`, roles: ['csa', 'director'] },
   { etiqueta: 'Estadísticas', ruta: `${RUTA_CONSOLAS}/director/estadisticas`, roles: ['director'] },
+  { etiqueta: 'Configuración', ruta: `${RUTA_CONSOLAS}/director/configuracion`, roles: ['director'] },
 ];

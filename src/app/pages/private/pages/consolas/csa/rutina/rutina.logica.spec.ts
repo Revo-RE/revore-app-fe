@@ -4,12 +4,14 @@ import type { PerfilConsola } from '../../nucleo/tipos';
 import {
   armarFilas,
   casillasBloqueadas,
+  idsDeAgrupadas,
   diasMarcados,
   leerDias,
   letraDeHoy,
   motivoSoloLectura,
   puedeReabrir,
   resumir,
+  tooltipProyectos,
   unidadDe,
   validarHecha,
   validarSalto,
@@ -24,6 +26,8 @@ function instancia(parcial: Partial<InstanciaRutina>): InstanciaRutina {
     cliente_nombre: null,
     proyecto_id: null,
     proyecto_nombre: null,
+    proyecto_ids: null,
+    config_id: null,
     contraparte_nombre: null,
     fecha_objetivo: null,
     estatus: 'pendiente',
@@ -113,6 +117,47 @@ describe('consolas · rutina (lógica)', () => {
     expect(unidadDe(instancia({ cliente_nombre: 'Altiva', proyecto_nombre: 'Torre' }))).toEqual({
       titulo: 'Torre',
       sub: 'Altiva',
+    });
+  });
+
+  describe('reunión agrupada (varios proyectos en proyecto_ids)', () => {
+    const agrupada = instancia({
+      cliente_nombre: 'Inverti',
+      proyecto_id: null,
+      proyecto_nombre: 'TORRE MÉDICA ACUEDUCTO + XELOZIA',
+      proyecto_ids: ['p-torre', 'p-xelozia'],
+      config_id: 'cfg-1',
+    });
+
+    it('muestra el nombre de la reunión y, abajo, el cliente y cuántos proyectos cubre', () => {
+      expect(unidadDe(agrupada)).toEqual({ titulo: 'TORRE MÉDICA ACUEDUCTO + XELOZIA', sub: 'Inverti · 2 proyectos' });
+    });
+
+    it('una fila de un solo proyecto sigue como antes', () => {
+      const una = instancia({ cliente_nombre: 'Inverti', proyecto_id: 'p-a', proyecto_nombre: 'ACORDIA', proyecto_ids: ['p-a'] });
+      expect(unidadDe(una)).toEqual({ titulo: 'ACORDIA', sub: 'Inverti' });
+      expect(tooltipProyectos(una, new Map())).toBeNull();
+    });
+
+    it('el tooltip lista los proyectos por nombre; si falta alguno, lo dice', () => {
+      const nombres = new Map([
+        ['p-xelozia', 'XELOZIA'],
+        ['p-torre', 'TORRE MÉDICA ACUEDUCTO'],
+      ]);
+      expect(tooltipProyectos(agrupada, nombres)).toBe('Proyectos: TORRE MÉDICA ACUEDUCTO, XELOZIA');
+      expect(tooltipProyectos(agrupada, new Map([['p-torre', 'TORRE MÉDICA ACUEDUCTO']]))).toBe(
+        'Proyectos: TORRE MÉDICA ACUEDUCTO y 1 más',
+      );
+      expect(tooltipProyectos(agrupada, new Map())).toBe('2 proyectos');
+    });
+
+    it('pide los nombres solo de las agrupadas, sin repetir', () => {
+      const otra = instancia({ id: 'j', proyecto_ids: ['p-xelozia', 'p-b'] });
+      expect(idsDeAgrupadas([agrupada, otra, instancia({ proyecto_ids: ['p-z'] })]).sort()).toEqual([
+        'p-b',
+        'p-torre',
+        'p-xelozia',
+      ]);
     });
   });
 

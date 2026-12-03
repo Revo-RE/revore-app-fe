@@ -61,6 +61,8 @@ function inst(parcial: Partial<InstanciaRutina>): InstanciaRutina {
     cliente_nombre: null,
     proyecto_id: null,
     proyecto_nombre: null,
+    proyecto_ids: null,
+    config_id: null,
     contraparte_nombre: null,
     fecha_objetivo: null,
     estatus: 'pendiente',

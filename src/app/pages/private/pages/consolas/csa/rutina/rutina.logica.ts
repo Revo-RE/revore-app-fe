@@ -5,6 +5,7 @@ import type { PerfilConsola } from '../../nucleo/tipos';
 import { compararSemanas, rangoDe } from '../../nucleo/semana';
 import { esDueno } from '../../nucleo/csa';
 import { esUrlValida } from '../../nucleo/formularios';
+import { esAgrupada } from '../../nucleo/cartera';
 
 // ─── Casillas de la rutina diaria ──────────────────────────────────────────
 
@@ -60,13 +61,45 @@ export function nivelDe(instancia: InstanciaRutina): 0 | 1 | 2 {
   return 0;
 }
 
-/** Qué se muestra en la columna "Unidad". */
+/**
+ * Qué se muestra en la columna "Unidad". Una reunión agrupada (varios
+ * proyectos en `proyecto_ids`) muestra su nombre, y abajo el cliente y cuántos
+ * proyectos cubre.
+ */
 export function unidadDe(instancia: InstanciaRutina): { titulo: string; sub: string | null } {
+  if (esAgrupada(instancia)) {
+    const n = instancia.proyecto_ids?.length ?? 0;
+    return {
+      titulo: instancia.proyecto_nombre ?? instancia.cliente_nombre ?? 'Reunión',
+      sub: [instancia.cliente_nombre, `${n} proyectos`].filter(Boolean).join(' · '),
+    };
+  }
   if (instancia.proyecto_nombre) {
     return { titulo: instancia.proyecto_nombre, sub: instancia.contraparte_nombre ?? instancia.cliente_nombre };
   }
   if (instancia.cliente_nombre) return { titulo: instancia.cliente_nombre, sub: instancia.contraparte_nombre };
   return { titulo: 'Portafolio', sub: instancia.contraparte_nombre };
+}
+
+/**
+ * Tooltip de una reunión agrupada: los nombres de sus proyectos (lista madre).
+ * null si la fila no es agrupada. Si no se conocen todos los nombres, lo dice.
+ */
+export function tooltipProyectos(instancia: InstanciaRutina, nombres: ReadonlyMap<string, string>): string | null {
+  if (!esAgrupada(instancia)) return null;
+  const ids = instancia.proyecto_ids ?? [];
+  const conocidos = ids
+    .map(id => nombres.get(id))
+    .filter((n): n is string => !!n)
+    .sort((a, b) => a.localeCompare(b));
+  if (!conocidos.length) return `${ids.length} proyectos`;
+  const faltan = ids.length - conocidos.length;
+  return `Proyectos: ${conocidos.join(', ')}${faltan ? ` y ${faltan} más` : ''}`;
+}
+
+/** Ids de los proyectos de las reuniones agrupadas, para pedir sus nombres. */
+export function idsDeAgrupadas(instancias: InstanciaRutina[]): string[] {
+  return [...new Set(instancias.filter(esAgrupada).flatMap(i => i.proyecto_ids ?? []))];
 }
 
 /** Cartera, luego cliente, luego proyecto; dentro de cada nivel, el orden del catálogo. */

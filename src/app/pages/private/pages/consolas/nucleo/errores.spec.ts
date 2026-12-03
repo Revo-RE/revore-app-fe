@@ -40,6 +40,15 @@ describe('consolas · traducirError', () => {
       expect(semana.mensaje).toBe('La semana 2027-S10 todavía no empieza.');
     });
 
+    it('configuración: config y sin_acceso muestran el mensaje de la base', () => {
+      const config = traducirError(pg('P0001', 'Un proyecto no puede estar en dos reuniones.', 'config'));
+      expect(config.tipo).toBe('validacion');
+      expect(config.mensaje).toBe('Un proyecto no puede estar en dos reuniones.');
+      const sinAcceso = traducirError(pg('P0001', 'Solo los directores configuran la rutina.', 'sin_acceso'));
+      expect(sinAcceso.tipo).toBe('permiso');
+      expect(sinAcceso.mensaje).toBe('Solo los directores configuran la rutina.');
+    });
+
     it('el hint manda aunque el SQLSTATE sea otro, y tolera mayúsculas y espacios', () => {
       expect(traducirError(pg('XX000', 'x', ' Sellado ')).tipo).toBe('sellado');
     });
