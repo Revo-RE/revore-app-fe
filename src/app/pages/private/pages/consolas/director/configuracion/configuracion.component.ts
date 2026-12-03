@@ -26,33 +26,34 @@ import { ConfirmarCambioComponent } from './confirmar-cambio.component';
 import { AjustarReunionesComponent, type ElementoAjuste } from './ajustar-reuniones.component';
 import { AgregarInstanciaComponent } from './agregar-instancia.component';
 import {
-  altaDe,
   armarFilasCatalogo,
   armarTarjetas,
+  bannerQuitada,
+  cadenciaDelCatalogo,
   csaElegido,
   csasConfigurables,
-  destinosDeQuitar,
-  encabezadoCadencia,
   etiquetaCadencia,
   etiquetaChip,
   etiquetaOpcion,
   etiquetaOrigen,
-  etiquetaUnidadTabla,
+  filasDelCatalogo,
+  lineaCambioCatalogo,
   lineaHistorial,
   motivoNoSeGenera,
   opcionesDeFila,
   otrosElementosPorProyecto,
-  retiradas,
+  retiradasDelCatalogo,
   reunionesDeCadencia,
-  reunionesParaQuitar,
   semanasDeVistaPrevia,
+  textoRetirada,
   tooltipOrigen,
   valorCadencia,
   type BloqueCliente,
   type CsaConfigurable,
   type FilaCatalogo,
+  type FilaDelCatalogo,
   type ProyectoDeCliente,
-  type Retirada,
+  type RetiradaDelCatalogo,
   type Tarjeta,
 } from './configuracion.logica';
 
@@ -75,28 +76,28 @@ interface AjustePendiente {
   otros: { catalogoId: string; nombre: string }[];
 }
 
-type TipoAccion = 'quitar' | 'restaurar' | 'retirar' | 'reactivar';
-
-/** Quitar / restaurar en un CSA, o retirar / reactivar en el catálogo: espera confirmación. */
+/** Retirar / reactivar en el catálogo, o quitar / devolver a un CSA: espera confirmación. */
 interface AccionPendiente {
-  tipo: TipoAccion;
+  tipo: 'retirar' | 'reactivar' | 'quitar' | 'devolver';
   catalogoId: string;
-  unidad: string;
   titulo: string;
   mensaje: string;
   textoConfirmar: string;
   motivoRequerido: boolean;
-  /** Quitar y restaurar: a quién falta guardarle la regla (null = el CSA, en cartera). */
-  destinos: (string | null)[];
 }
 
+const TOOLTIP_QUITADA =
+  'Sus reglas por cliente se quedan guardadas y vuelven a aplicar cuando se le vuelva a agregar.';
+
 /**
- * Configuración de la rutina (vista del director). Una tabla con el catálogo
- * (instancia, cadencia, unidad y los clientes del CSA elegido); "Editar" abre
- * lo que el sistema genera para ese CSA y deja ajustarlo con
- * consolas_config_guardar. El catálogo se edita con consolas_catalogo_*
- * (agregar, retirar, reactivar) y aplica a todos los CSAs. Todo aplica desde
- * la próxima semana; la semana en curso nunca cambia.
+ * Configuración de la rutina (vista del director), en dos partes:
+ *   - Arriba, el catálogo de la rutina para todos los CSA: agregar, retirar y
+ *     reactivar instancias (consolas_catalogo_*), con su historial.
+ *   - Abajo, la rutina de un CSA: una fila por instancia con sus clientes;
+ *     "Editar" abre lo que el sistema le genera y deja ajustarlo
+ *     (consolas_config_guardar), quitársela o devolvérsela
+ *     (consolas_config_quitar_de_csa / consolas_config_devolver_a_csa).
+ * Todo aplica desde la próxima semana; la semana en curso y el histórico no cambian.
  */
 @Component({
   selector: 'app-configuracion',
@@ -114,6 +115,7 @@ export class ConfiguracionComponent {
   private readonly parametros = toSignal(inject(ActivatedRoute).queryParamMap);
 
   protected readonly errorSemana = this.sesion.errorSemana;
+  protected readonly tooltipQuitada = TOOLTIP_QUITADA;
 
   // ─── CSA ────────────────────────────────────────────────────────────────
 
@@ -137,7 +139,28 @@ export class ConfiguracionComponent {
     return pedida && this.semanas().includes(pedida) ? pedida : (this.semanas()[0] ?? null);
   });
 
-  // ─── Datos ──────────────────────────────────────────────────────────────
+  // ─── Catálogo (todos los CSA) ───────────────────────────────────────────
+
+  /** El catálogo de los CSA, activas y retiradas. */
+  protected readonly catalogo = signal<ElementoCatalogo[]>([]);
+  protected readonly cargoCatalogo = signal(false);
+  protected readonly errorCatalogo = signal<ErrorConsola | null>(null);
+  private readonly cambiosCatalogo = signal<CambioCatalogo[]>([]);
+  protected readonly errorCambiosCatalogo = signal<ErrorConsola | null>(null);
+
+  protected readonly filasCatalogo = computed<FilaDelCatalogo[]>(() =>
+    filasDelCatalogo(this.catalogo(), this.sesion.semanaActual()),
+  );
+  protected readonly retiradas = computed<RetiradaDelCatalogo[]>(() =>
+    retiradasDelCatalogo(this.catalogo(), this.cambiosCatalogo(), this.personas()),
+  );
+  protected readonly historialCatalogo = computed(() => {
+    const nombres = new Map(this.catalogo().map(c => [c.id, c.nombre]));
+    return this.cambiosCatalogo().map(c => lineaCambioCatalogo(c, nombres, this.personas()));
+  });
+  private readonly activos = computed(() => new Set(this.catalogo().filter(c => c.activo).map(c => c.id)));
+
+  // ─── Rutina del CSA elegido ─────────────────────────────────────────────
 
   /** Plan de cada semana de la vista previa (se piden las 4 juntas para contar filas). */
   private readonly planes = signal<ReadonlyMap<string, FilaPlan[]>>(new Map());
@@ -146,19 +169,11 @@ export class ConfiguracionComponent {
   protected readonly errorCartera = signal<ErrorConsola | null>(null);
   private readonly historial = signal<ReglaConfig[]>([]);
   protected readonly errorHistorial = signal<ErrorConsola | null>(null);
-  /** Todo el catálogo, activas y retiradas. */
-  protected readonly catalogo = signal<ElementoCatalogo[]>([]);
-  protected readonly errorCatalogo = signal<ErrorConsola | null>(null);
-  /** Bitácora del catálogo. Si no se puede leer (p. ej. sin la migración), la tabla sigue. */
-  private readonly cambiosCatalogo = signal<CambioCatalogo[]>([]);
 
   protected readonly plan = computed(() => this.planes().get(this.semana() ?? '') ?? null);
   private readonly tarjetas = computed(() => armarTarjetas(this.plan() ?? []));
   protected readonly filas = computed<FilaCatalogo[]>(() =>
     armarFilasCatalogo(this.catalogo(), this.tarjetas(), this.semana() ?? '', this.csa()?.csaNombre ?? 'este CSA'),
-  );
-  protected readonly retiradas = computed<Retirada[]>(() =>
-    retiradas(this.catalogo(), this.cambiosCatalogo(), this.personas()),
   );
   protected readonly lineasHistorial = computed(() => {
     const ctx = {
@@ -186,9 +201,8 @@ export class ConfiguracionComponent {
   protected readonly aviso = signal<string | null>(null);
   private temporizadorAviso: ReturnType<typeof setTimeout> | undefined;
 
+  protected readonly cadenciaDelCatalogo = cadenciaDelCatalogo;
   protected readonly etiquetaCadencia = etiquetaCadencia;
-  protected readonly etiquetaUnidadTabla = etiquetaUnidadTabla;
-  protected readonly encabezadoCadencia = encabezadoCadencia;
   protected readonly etiquetaOrigen = etiquetaOrigen;
   protected readonly tooltipOrigen = tooltipOrigen;
   protected readonly motivoNoSeGenera = motivoNoSeGenera;
@@ -207,7 +221,7 @@ export class ConfiguracionComponent {
       untracked(() => {
         this.ajuste.set(null);
         this.cambio.set(null);
-        this.accion.set(null);
+        if (this.accion()?.tipo === 'quitar' || this.accion()?.tipo === 'devolver') this.accion.set(null);
         if (csa && semanas.length) void this.cargar(csa, semanas);
       });
     });
@@ -225,11 +239,13 @@ export class ConfiguracionComponent {
 
   protected async cargarCatalogo(): Promise<void> {
     this.errorCatalogo.set(null);
+    this.errorCambiosCatalogo.set(null);
     const [catalogo, cambios] = await Promise.all([this.repo.catalogo(), this.catalogoRepo.cambios()]);
     if (catalogo.ok) this.catalogo.set(catalogo.datos);
     else this.errorCatalogo.set(catalogo.error);
     if (cambios.ok) this.cambiosCatalogo.set(cambios.datos);
-    else console.warn('[consolas] No se leyó la bitácora del catálogo', cambios.error);
+    else this.errorCambiosCatalogo.set(cambios.error);
+    this.cargoCatalogo.set(true);
   }
 
   private async cargar(csa: CsaConfigurable, semanas: string[]): Promise<void> {
@@ -296,8 +312,8 @@ export class ConfiguracionComponent {
     );
   }
 
-  protected alta(catalogoId: string): string | null {
-    return altaDe(catalogoId, this.cambiosCatalogo(), this.personas());
+  protected banner(f: FilaCatalogo): string | null {
+    return f.tarjeta ? bannerQuitada(f.tarjeta, this.csa()?.csaNombre ?? 'este CSA') : null;
   }
 
   // ─── Cadencia (por cliente y por CSA) ───────────────────────────────────
@@ -365,7 +381,7 @@ export class ConfiguracionComponent {
         .filter(p => p.desarrollador_id === desarrolladorId)
         .map(p => ({ id: p.proyecto_id, nombre: p.proyecto_nombre }))
         .sort((a, b) => a.nombre.localeCompare(b.nombre)),
-      otros: otrosElementosPorProyecto(this.tarjetas(), tarjeta.catalogoId),
+      otros: otrosElementosPorProyecto(this.tarjetas(), tarjeta.catalogoId, this.activos()),
     });
   }
 
@@ -375,69 +391,57 @@ export class ConfiguracionComponent {
     this.recargar();
   }
 
-  // ─── Quitar / restaurar en este CSA; retirar / reactivar en el catálogo ─
+  // ─── Catálogo: retirar y reactivar; CSA: quitar y volver a agregar ──────
 
-  protected pedirQuitar(f: FilaCatalogo, restaurar: boolean): void {
-    const csa = this.csa();
-    if (!f.tarjeta || !csa) return;
-    const destinos = destinosDeQuitar(f.tarjeta);
-    const clientes = f.unidad === 'portafolio' ? '' : ` en ${destinos.length === 1 ? 'su cliente' : `sus ${destinos.length} clientes`}`;
-    const desde = this.desde() ?? 'la próxima semana';
-    this.abrirAccion(
-      restaurar
-        ? {
-            tipo: 'restaurar',
-            catalogoId: f.catalogoId,
-            unidad: f.unidad,
-            titulo: `Restaurar «${f.nombre}» en ${csa.csaNombre}`,
-            mensaje: `Vuelve al estándar para ${csa.csaNombre}${clientes} desde ${desde}.`,
-            textoConfirmar: 'Restaurar',
-            motivoRequerido: false,
-            destinos,
-          }
-        : {
-            tipo: 'quitar',
-            catalogoId: f.catalogoId,
-            unidad: f.unidad,
-            titulo: `Quitar «${f.nombre}» de ${csa.csaNombre}`,
-            mensaje:
-              `Deja de generarse para ${csa.csaNombre}${clientes} desde ${desde}; los demás CSAs la siguen teniendo. ` +
-              (f.unidad === 'portafolio' ? '' : 'Un cliente que se le agregue después la tendrá con el estándar. ') +
-              'Se puede restaurar.',
-            textoConfirmar: 'Quitar',
-            motivoRequerido: true,
-            destinos,
-          },
-    );
-  }
-
-  protected pedirRetirar(f: FilaCatalogo): void {
+  protected pedirRetirar(f: FilaDelCatalogo): void {
     this.abrirAccion({
       tipo: 'retirar',
-      catalogoId: f.catalogoId,
-      unidad: f.unidad,
-      titulo: `Retirar «${f.nombre}» del catálogo`,
+      catalogoId: f.id,
+      titulo: `Retirar «${f.nombre}»`,
       mensaje:
-        `Deja de generarse para todos los CSAs desde ${this.desde() ?? 'la próxima semana'}. ` +
-        'Las filas ya generadas se quedan como histórico. Se puede reactivar.',
+        `Deja de generarse para todos los CSA desde ${this.desde() ?? 'la próxima semana'}. ` +
+        'Las filas de esta semana y el histórico se quedan.',
       textoConfirmar: 'Retirar',
       motivoRequerido: true,
-      destinos: [],
     });
   }
 
-  protected pedirReactivar(r: Retirada): void {
+  protected pedirReactivar(r: RetiradaDelCatalogo): void {
     this.abrirAccion({
       tipo: 'reactivar',
-      catalogoId: r.catalogoId,
-      unidad: r.unidad,
+      catalogoId: r.id,
       titulo: `Reactivar «${r.nombre}»`,
-      mensaje:
-        `Vuelve a generarse para todos los CSAs desde ${this.desde() ?? 'la próxima semana'}, ` +
-        'con las reglas que cada CSA tenga para ella.',
+      mensaje: `Vuelve a generarse para todos los CSA desde ${this.desde() ?? 'la próxima semana'}.`,
       textoConfirmar: 'Reactivar',
+      motivoRequerido: true,
+    });
+  }
+
+  protected pedirQuitar(f: FilaCatalogo): void {
+    const csa = this.csa();
+    if (!csa) return;
+    this.abrirAccion({
+      tipo: 'quitar',
+      catalogoId: f.catalogoId,
+      titulo: `Quitar «${f.nombre}» de ${csa.csaNombre}`,
+      mensaje:
+        `Desde ${this.desde() ?? 'la próxima semana'} no se le genera a ${csa.csaNombre}. ` +
+        'Sus reglas por cliente se quedan guardadas para cuando se le vuelva a agregar.',
+      textoConfirmar: 'Quitar',
+      motivoRequerido: true,
+    });
+  }
+
+  protected pedirDevolver(f: FilaCatalogo): void {
+    const csa = this.csa();
+    if (!csa) return;
+    this.abrirAccion({
+      tipo: 'devolver',
+      catalogoId: f.catalogoId,
+      titulo: `Volver a agregar «${f.nombre}» a ${csa.csaNombre}`,
+      mensaje: `Se le vuelve a generar desde ${this.desde() ?? 'la próxima semana'}, con sus reglas por cliente.`,
+      textoConfirmar: 'Volver a agregar',
       motivoRequerido: false,
-      destinos: [],
     });
   }
 
@@ -455,70 +459,48 @@ export class ConfiguracionComponent {
   protected async confirmarAccion(motivo: string | null): Promise<void> {
     const a = this.accion();
     if (!a) return;
+    const csa = this.csa();
     this.guardandoAccion.set(true);
     this.errorAccion.set(null);
-    switch (a.tipo) {
-      case 'quitar':
-      case 'restaurar':
-        await this.guardarEnCsa(a, motivo);
-        break;
-      case 'retirar':
-      case 'reactivar': {
-        const r =
-          a.tipo === 'retirar'
-            ? await this.catalogoRepo.retirar(a.catalogoId, motivo ?? '')
-            : await this.catalogoRepo.reactivar(a.catalogoId, motivo);
-        this.guardandoAccion.set(false);
-        if (!r.ok) {
-          this.errorAccion.set(r.error);
-          return;
-        }
-        this.accion.set(null);
-        const desde = r.datos.desdeSemana || this.desde();
-        this.avisar(
-          a.tipo === 'retirar'
-            ? `Retirada del catálogo. Deja de generarse desde ${desde}.`
-            : `Reactivada. Se genera desde ${desde}.`,
-        );
-        await this.cargarCatalogo();
-        this.recargar();
-        return;
-      }
-    }
-  }
-
-  /**
-   * Quitar o restaurar en un CSA: una regla por cliente (o una para el CSA). Si
-   * alguna falla, el diálogo se queda abierto con las que faltan; reintentar no
-   * vuelve a mandar las que ya se guardaron.
-   */
-  private async guardarEnCsa(a: AccionPendiente, motivo: string | null): Promise<void> {
-    const csa = this.csa();
-    if (!csa) return;
-    const reuniones = a.tipo === 'quitar' ? reunionesParaQuitar(a.unidad) : [];
-    const faltan: (string | null)[] = [];
     let error: ErrorConsola | null = null;
-    let desde = '';
-    for (const d of a.destinos) {
-      const r = await this.repo.guardar({ usuarioId: csa.id, catalogoId: a.catalogoId, desarrolladorId: d, reuniones, motivo });
-      if (r.ok) desde ||= r.datos.desdeSemana;
-      else {
-        faltan.push(d);
-        error ??= r.error;
+    switch (a.tipo) {
+      case 'retirar': {
+        const r = await this.catalogoRepo.retirar(a.catalogoId, motivo ?? '');
+        if (r.ok) this.avisar(textoRetirada(r.datos.desdeSemana || this.desde(), r.datos.pendientesEstaSemana), 12000);
+        else error = r.error;
+        break;
+      }
+      case 'reactivar': {
+        const r = await this.catalogoRepo.reactivar(a.catalogoId, motivo ?? '');
+        if (r.ok) this.avisar(`Reactivada. Vuelve desde ${r.datos || this.desde()}.`);
+        else error = r.error;
+        break;
+      }
+      case 'quitar':
+      case 'devolver': {
+        if (!csa) break;
+        const r =
+          a.tipo === 'quitar'
+            ? await this.repo.quitarDeCsa(csa.id, a.catalogoId, motivo ?? '')
+            : await this.repo.devolverACsa(csa.id, a.catalogoId, motivo);
+        if (r.ok) {
+          const desde = r.datos || this.desde();
+          this.avisar(
+            a.tipo === 'quitar'
+              ? `Quitada a ${csa.csaNombre} desde ${desde}.`
+              : `Vuelve a generarse para ${csa.csaNombre} desde ${desde}.`,
+          );
+        } else error = r.error;
+        break;
       }
     }
     this.guardandoAccion.set(false);
     if (error) {
-      const guardados = a.destinos.length - faltan.length;
-      this.accion.set({ ...a, destinos: faltan });
-      this.errorAccion.set(
-        guardados ? { ...error, mensaje: `${error.mensaje} (Se guardaron ${guardados}; faltan ${faltan.length}.)` } : error,
-      );
-      if (guardados) this.recargar();
+      this.errorAccion.set(error);
       return;
     }
     this.accion.set(null);
-    this.avisar(`Guardado. Aplica desde ${desde || this.desde()}.`);
+    if (a.tipo === 'retirar' || a.tipo === 'reactivar') await this.cargarCatalogo();
     this.recargar();
   }
 
@@ -526,14 +508,14 @@ export class ConfiguracionComponent {
 
   protected async alAgregar(desde: string): Promise<void> {
     this.agregando.set(false);
-    this.avisar(`Agregada al catálogo. Se genera desde ${desde}.`);
+    this.avisar(`Agregada al catálogo. Se genera para todos los CSA desde ${desde}.`);
     await this.cargarCatalogo();
     this.recargar();
   }
 
-  private avisar(texto: string): void {
+  private avisar(texto: string, ms = 5000): void {
     clearTimeout(this.temporizadorAviso);
     this.aviso.set(texto);
-    this.temporizadorAviso = setTimeout(() => this.aviso.set(null), 5000);
+    this.temporizadorAviso = setTimeout(() => this.aviso.set(null), ms);
   }
 }

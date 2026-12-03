@@ -1,8 +1,9 @@
 // Lógica pura de la configuración de la rutina: sin Angular ni Supabase, para probarla aparte.
 import type { FilaDirectorio } from '../../datos/usuarios.repo';
 import type { ElementoCatalogo, FilaPlan, ReglaConfig, ReunionConfig } from '../../datos/configuracion.repo';
+import type { CambioCatalogo } from '../../datos/catalogo.repo';
 import { CSA_PRUEBA } from '../../nucleo/tipos';
-import { desplazarSemana, etiquetaFecha, etiquetaFechaHora, fechaEnMexico } from '../../nucleo/semana';
+import { compararSemanas, desplazarSemana, etiquetaFecha, etiquetaFechaHora, fechaEnMexico } from '../../nucleo/semana';
 
 // ─── CSAs y semanas ────────────────────────────────────────────────────────
 
@@ -97,11 +98,6 @@ export function etiquetaCadencia(cadencia: string | null): string {
   }
   const texto = (cadencia ?? '').replace(/_/g, ' ').trim();
   return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
-
-/** Cadencia en la tabla del catálogo, ej. 'Semanal · mar–jue'. */
-export function encabezadoCadencia(cadenciaCatalogo: string, diaSugerido: string | null): string {
-  return [etiquetaCadencia(cadenciaCatalogo), diaSugerido?.trim()].filter(Boolean).join(' · ');
 }
 
 const NO_SE_GENERA: Opcion = { valor: 'no_se_genera', etiqueta: 'No se genera' };
@@ -247,10 +243,17 @@ export function armarTarjetas(plan: FilaPlan[]): Tarjeta[] {
     .sort((a, b) => a.orden - b.orden);
 }
 
-/** Los demás elementos por proyecto del plan, para "Aplicar también a". */
-export function otrosElementosPorProyecto(tarjetas: Tarjeta[], catalogoId: string): { catalogoId: string; nombre: string }[] {
+/**
+ * Los demás elementos por proyecto del plan, para "Aplicar también a". Solo los
+ * activos del catálogo (`activos`; vacío = el catálogo no cargó y no se filtra).
+ */
+export function otrosElementosPorProyecto(
+  tarjetas: Tarjeta[],
+  catalogoId: string,
+  activos: ReadonlySet<string> = new Set(),
+): { catalogoId: string; nombre: string }[] {
   return tarjetas
-    .filter(t => t.unidad === 'proyecto' && t.catalogoId !== catalogoId)
+    .filter(t => t.unidad === 'proyecto' && t.catalogoId !== catalogoId && (!activos.size || activos.has(t.catalogoId)))
     .map(t => ({ catalogoId: t.catalogoId, nombre: t.nombre }));
 }
 
@@ -450,7 +453,7 @@ export function lineaHistorial(r: ReglaConfig, ctx: ContextoHistorial): LineaHis
   };
 }
 
-// ─── Tabla del catálogo ────────────────────────────────────────────────────
+// ─── Catálogo de la rutina · todos los CSA ─────────────────────────────────
 
 const UNIDADES_TABLA: Record<string, string> = {
   portafolio: 'Portafolio',
@@ -458,20 +461,252 @@ const UNIDADES_TABLA: Record<string, string> = {
   proyecto: 'Proyecto',
 };
 
-/** Unidad en la tabla del catálogo: 'Portafolio', 'Cliente', 'Proyecto'. */
+/** Unidad en las tablas: 'Portafolio', 'Cliente', 'Proyecto'. */
 export function etiquetaUnidadTabla(unidad: string): string {
   return UNIDADES_TABLA[unidad] ?? unidad;
 }
+
+/** Clave de una cadencia del catálogo: 'semanal', 'diaria', 'mensual', 'segun_contrato', 'por_evento'. */
+export function claveCadencia(cadencia: string | null): string {
+  const c = normalizar(cadencia);
+  return c.includes('contrato') ? 'segun_contrato' : c.replace(/[\s-]+/g, '_');
+}
+
+const CADENCIAS_CATALOGO: Record<string, string> = {
+  semanal: 'Semanal',
+  diaria: 'L–V',
+  mensual: 'Mensual · semana 1',
+  segun_contrato: 'Según contrato',
+  por_evento: 'Por evento',
+};
+
+/**
+ * Cadencia en las tablas del catálogo, con el día sugerido: 'Semanal · mar–jue',
+ * 'L–V', 'Mensual · semana 1', 'Según contrato', 'Por evento'.
+ */
+export function cadenciaDelCatalogo(cadencia: string, diaSugerido: string | null): string {
+  const base = CADENCIAS_CATALOGO[claveCadencia(cadencia)] ?? etiquetaCadencia(cadencia);
+  const dia = diaSugerido?.trim();
+  return dia && !normalizar(base).includes(normalizar(dia)) ? `${base} · ${dia}` : base;
+}
+
+const LA_GENERA: Record<string, string> = {
+  semanal: 'El sistema, cada lunes',
+  diaria: 'Una fila por semana, casillas L–V',
+  mensual: 'El sistema, al abrir el mes',
+  segun_contrato: 'Según la cadencia del contrato',
+  por_evento: 'El CSA, cuando ocurre',
+};
+
+/** Columna "La genera". */
+export function laGenera(cadencia: string): string {
+  return LA_GENERA[claveCadencia(cadencia)] ?? 'El sistema';
+}
+
+/** 'Activa', o 'Desde S50' si empieza a generarse después de la semana en curso. */
+export function estadoDelCatalogo(vigenteDesde: string | null, semanaActual: string | null): string {
+  return vigenteDesde && semanaActual && compararSemanas(vigenteDesde, semanaActual) > 0
+    ? `Desde ${semanaCorta(vigenteDesde)}`
+    : 'Activa';
+}
+
+export interface FilaDelCatalogo {
+  id: string;
+  nombre: string;
+  notas: string | null;
+  cadencia: string;
+  unidad: string;
+  laGenera: string;
+  estado: string;
+  /** Todavía no se genera: empieza después de la semana en curso. */
+  porEmpezar: boolean;
+}
+
+function filaDelCatalogo(c: ElementoCatalogo, semanaActual: string | null): FilaDelCatalogo {
+  const estado = estadoDelCatalogo(c.vigente_desde, semanaActual);
+  return {
+    id: c.id,
+    nombre: c.nombre,
+    notas: c.notas?.trim() || null,
+    cadencia: cadenciaDelCatalogo(c.cadencia, c.dia_sugerido),
+    unidad: etiquetaUnidadTabla(c.unidad),
+    laGenera: laGenera(c.cadencia),
+    estado,
+    porEmpezar: estado !== 'Activa',
+  };
+}
+
+/** Las instancias activas del catálogo, en `orden`. */
+export function filasDelCatalogo(catalogo: ElementoCatalogo[], semanaActual: string | null): FilaDelCatalogo[] {
+  return catalogo
+    .filter(c => c.activo)
+    .sort((a, b) => a.orden - b.orden)
+    .map(c => filaDelCatalogo(c, semanaActual));
+}
+
+export interface RetiradaDelCatalogo extends FilaDelCatalogo {
+  /** 'Retirada por … · fecha · desde S50 · motivo', del historial del catálogo. */
+  detalle: string;
+}
+
+/** Las retiradas (`activo = false`), en `orden`, con su último retiro. */
+export function retiradasDelCatalogo(
+  catalogo: ElementoCatalogo[],
+  cambios: CambioCatalogo[],
+  personas: ReadonlyMap<string, string>,
+): RetiradaDelCatalogo[] {
+  return catalogo
+    .filter(c => !c.activo)
+    .sort((a, b) => a.orden - b.orden)
+    .map(c => {
+      const retiro = cambios
+        .filter(x => x.catalogo_id === c.id && x.accion === 'retiro')
+        .sort((a, b) => b.en.localeCompare(a.en))[0];
+      const detalle = retiro
+        ? [
+            `Retirada por ${persona(retiro.por, personas)}`,
+            etiquetaFechaHora(retiro.en),
+            `desde ${retiro.desde_semana}`,
+            retiro.motivo?.trim() || null,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : 'Retirada';
+      return { ...filaDelCatalogo(c, null), estado: 'Retirada', porEmpezar: false, detalle };
+    });
+}
+
+/** Aviso al retirar: desde cuándo deja de generarse y cuántas filas de esta semana siguen pendientes. */
+export function textoRetirada(desde: string | null, pendientes: number): string {
+  const inicio = `Retirada. Deja de generarse desde ${desde ?? 'la próxima semana'}.`;
+  if (pendientes <= 0) return `${inicio} Esta semana no quedan filas pendientes.`;
+  if (pendientes === 1) return `${inicio} Esta semana queda 1 fila pendiente; cada CSA la cierra o la salta.`;
+  return `${inicio} Esta semana quedan ${pendientes} filas pendientes; cada CSA las cierra o las salta.`;
+}
+
+const ACCIONES_CATALOGO: Record<string, string> = {
+  alta: 'Alta',
+  retiro: 'Retiro',
+  reactivacion: 'Reactivación',
+};
+
+export interface LineaCambioCatalogo {
+  id: string;
+  fecha: string;
+  instancia: string;
+  accion: string;
+  motivo: string;
+  desde: string;
+  quien: string;
+}
+
+/** Una línea del "Historial del catálogo". */
+export function lineaCambioCatalogo(
+  c: CambioCatalogo,
+  nombres: ReadonlyMap<string, string>,
+  personas: ReadonlyMap<string, string>,
+): LineaCambioCatalogo {
+  return {
+    id: c.id,
+    fecha: etiquetaFechaHora(c.en),
+    instancia: nombres.get(c.catalogo_id) ?? '—',
+    accion: ACCIONES_CATALOGO[c.accion] ?? c.accion,
+    motivo: c.motivo?.trim() || '—',
+    desde: `desde ${c.desde_semana}`,
+    quien: persona(c.por, personas),
+  };
+}
+
+// ─── Agregar al catálogo ───────────────────────────────────────────────────
+
+export const UNIDADES_NUEVA: Opcion[] = [
+  { valor: 'portafolio', etiqueta: 'Por CSA (portafolio)' },
+  { valor: 'cliente', etiqueta: 'Por cliente' },
+  { valor: 'proyecto', etiqueta: 'Por proyecto' },
+];
+
+/** Cadencias de una instancia nueva. "Según contrato" solo en las de cliente; no hay "cada 2 semanas" en el catálogo. */
+export function cadenciasDeUnidad(unidad: string): Opcion[] {
+  return [
+    { valor: 'semanal', etiqueta: 'Semanal' },
+    { valor: 'diaria', etiqueta: 'Diaria (una fila por semana, casillas L–V)' },
+    { valor: 'mensual', etiqueta: 'Mensual (primera semana del mes)' },
+    ...(unidad === 'cliente' ? [{ valor: 'segun_contrato', etiqueta: 'Según contrato' }] : []),
+    { valor: 'por_evento', etiqueta: 'Por evento (la crea el CSA cuando ocurre)' },
+  ];
+}
+
+/** "Después de": las activas en `orden`, y "Al final" (valor vacío) primero. */
+export function opcionesPosicion(catalogo: ElementoCatalogo[]): Opcion[] {
+  return [
+    { valor: '', etiqueta: 'Al final' },
+    ...catalogo
+      .filter(c => c.activo)
+      .sort((a, b) => a.orden - b.orden)
+      .map(c => ({ valor: c.id, etiqueta: c.nombre })),
+  ];
+}
+
+export interface FormInstancia {
+  nombre: string;
+  unidad: string;
+  cadencia: string;
+  motivo: string;
+}
+
+/** Lo que el formulario puede revisar; la base revisa lo mismo y más. */
+export function validarInstancia(f: FormInstancia, catalogo: Pick<ElementoCatalogo, 'nombre' | 'activo'>[]): string | null {
+  const nombre = f.nombre.trim();
+  if (nombre.length < 3 || nombre.length > 80) return 'El nombre debe tener entre 3 y 80 caracteres.';
+  if (catalogo.some(c => c.activo && normalizar(c.nombre) === normalizar(nombre))) {
+    return 'Ya hay una instancia activa con ese nombre.';
+  }
+  if (!UNIDADES_NUEVA.some(u => u.valor === f.unidad)) return 'Elige la unidad.';
+  if (f.cadencia === 'segun_contrato' && f.unidad !== 'cliente') return '"Según contrato" solo aplica a instancias por cliente.';
+  if (!cadenciasDeUnidad(f.unidad).some(c => c.valor === f.cadencia)) return 'Elige la cadencia.';
+  return validarMotivo(f.motivo);
+}
+
+/** Motivo obligatorio (agregar, retirar, reactivar, quitar de un CSA), máx. 300. */
+export function validarMotivo(motivo: string): string | null {
+  const m = motivo.trim();
+  if (!m) return 'Escribe el motivo.';
+  if (m.length > 300) return 'El motivo admite hasta 300 caracteres.';
+  return null;
+}
+
+// ─── Rutina de un CSA (vista previa) ───────────────────────────────────────
 
 /** Todas las filas del plan de una tarjeta. */
 export function filasDeTarjeta(t: Tarjeta): FilaPlan[] {
   return t.unidad === 'proyecto' ? t.bloques.flatMap(b => b.reuniones) : t.lineas;
 }
 
-/** Quitada de este CSA: todas sus filas tienen una regla "no se genera". */
-export function estaQuitada(t: Tarjeta): boolean {
+/**
+ * La fila que dice que se le quitó al CSA: `quitada_del_csa`, o en cartera la
+ * regla "no se genera" (es la misma regla).
+ */
+function filaQuitada(t: Tarjeta): FilaPlan | null {
   const filas = filasDeTarjeta(t);
-  return filas.length > 0 && filas.every(f => f.origen === 'configurado' && f.cadencia === 'no_se_genera');
+  const marcada = filas.find(f => f.quitada_del_csa);
+  if (marcada) return marcada;
+  const cartera =
+    t.unidad === 'portafolio' && filas.length > 0 && filas.every(f => f.origen === 'configurado' && f.cadencia === 'no_se_genera');
+  return cartera ? filas[0] : null;
+}
+
+/** Quitada al CSA: mientras tanto, sus selects y "Ajustar reuniones" no se usan. */
+export function estaQuitada(t: Tarjeta): boolean {
+  return filaQuitada(t) !== null;
+}
+
+/** "Quitada a {CSA} desde 2026-S50 · motivo · quién". */
+export function bannerQuitada(t: Tarjeta, csaNombre: string): string | null {
+  const f = filaQuitada(t);
+  if (!f) return null;
+  return [`Quitada a ${csaNombre}${f.desde_semana ? ` desde ${f.desde_semana}` : ''}`, f.motivo?.trim() || null, f.configurado_por]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 export interface FilaCatalogo {
@@ -508,7 +743,7 @@ function notaDeTarjeta(t: Tarjeta, semana: string): string | null {
 /**
  * Una fila por instancia activa del catálogo, en `orden`, con lo que genera
  * para el CSA en la semana elegida. Si el catálogo no cargó, salen las del plan.
- * Una retirada no sale aquí aunque el plan la traiga: va en "Retiradas".
+ * Una retirada no sale aquí aunque el plan la traiga.
  */
 export function armarFilasCatalogo(
   catalogo: ElementoCatalogo[],
@@ -556,154 +791,9 @@ export function armarFilasCatalogo(
       }
       let nota: string | null = null;
       if (porEvento) nota = 'La crea el CSA cuando ocurre';
-      else if (quitada) nota = `Quitada de ${csaNombre}`;
+      else if (quitada) nota = `Quitada a ${csaNombre}`;
       else if (tarjeta) nota = notaDeTarjeta(tarjeta, semana);
       return { ...e, porEvento, tarjeta, clientes, nota, quitada };
     })
     .sort((a, b) => a.orden - b.orden);
-}
-
-// ─── Quitar una instancia solo a un CSA (con las reglas de siempre) ────────
-
-/** A quién se le guarda la regla: el CSA (null) en cartera; cada cliente en los demás. */
-export function destinosDeQuitar(t: Tarjeta): (string | null)[] {
-  if (t.unidad === 'portafolio') return [null];
-  return [...new Set(filasDeTarjeta(t).map(f => f.desarrollador_id).filter((d): d is string => !!d))];
-}
-
-/** `p_reuniones` para quitarla: "no se genera" (en proyectos, para todos los del cliente). */
-export function reunionesParaQuitar(unidad: string): ReunionConfig[] {
-  return unidad === 'proyecto' ? [{ proyecto_ids: null, cadencia: 'no_se_genera' }] : [{ cadencia: 'no_se_genera' }];
-}
-
-// ─── Agregar al catálogo ───────────────────────────────────────────────────
-
-export interface Combinacion {
-  unidad: string;
-  cadencia: string;
-}
-
-const ORDEN_UNIDAD = ['portafolio', 'cliente', 'proyecto'];
-
-/**
- * Combinaciones (unidad, cadencia) que ya existen en el catálogo, activas o no:
- * las únicas que acepta la base para una instancia nueva (el generador ya las conoce).
- */
-export function combinaciones(catalogo: Pick<ElementoCatalogo, 'unidad' | 'cadencia'>[]): Combinacion[] {
-  const vistas = new Map<string, Combinacion>();
-  for (const c of catalogo) vistas.set(`${c.unidad}|${c.cadencia}`, { unidad: c.unidad, cadencia: c.cadencia });
-  const rango = (u: string) => (ORDEN_UNIDAD.includes(u) ? ORDEN_UNIDAD.indexOf(u) : ORDEN_UNIDAD.length);
-  return [...vistas.values()].sort(
-    (a, b) => rango(a.unidad) - rango(b.unidad) || etiquetaCadencia(a.cadencia).localeCompare(etiquetaCadencia(b.cadencia)),
-  );
-}
-
-export function unidadesDe(combos: Combinacion[]): Opcion[] {
-  return [...new Set(combos.map(c => c.unidad))].map(u => ({ valor: u, etiqueta: etiquetaUnidadTabla(u) }));
-}
-
-export function cadenciasDeUnidad(combos: Combinacion[], unidad: string): Opcion[] {
-  return combos
-    .filter(c => c.unidad === unidad)
-    .map(c => ({
-      valor: c.cadencia,
-      etiqueta: esPorEvento(c.cadencia) ? 'Por evento (la crea el CSA cuando ocurre)' : etiquetaCadencia(c.cadencia),
-    }));
-}
-
-/** La cadencia con la que arranca el formulario para esa unidad: semanal si existe. */
-export function cadenciaPorOmision(combos: Combinacion[], unidad: string): string {
-  const opciones = cadenciasDeUnidad(combos, unidad);
-  return opciones.find(o => o.valor === 'semanal')?.valor ?? opciones[0]?.valor ?? '';
-}
-
-export interface FormInstancia {
-  nombre: string;
-  unidad: string;
-  cadencia: string;
-  diaSugerido: string;
-  notas: string;
-}
-
-/** Valida lo que el formulario puede saber; la base revisa lo mismo. */
-export function validarInstancia(
-  f: FormInstancia,
-  combos: Combinacion[],
-  catalogo: Pick<ElementoCatalogo, 'nombre' | 'activo'>[],
-): string | null {
-  const nombre = f.nombre.trim();
-  if (nombre.length < 3 || nombre.length > 80) return 'El nombre debe tener entre 3 y 80 caracteres.';
-  if (catalogo.some(c => c.activo && c.nombre.trim().toLowerCase() === nombre.toLowerCase())) {
-    return 'Ya hay una instancia activa con ese nombre.';
-  }
-  if (!combos.some(c => c.unidad === f.unidad && c.cadencia === f.cadencia)) return 'Elige la unidad y la cadencia.';
-  if (f.diaSugerido.trim().length > 30) return 'El día sugerido admite hasta 30 caracteres.';
-  if (f.notas.trim().length > 300) return 'La nota admite hasta 300 caracteres.';
-  return null;
-}
-
-// ─── Retiradas y bitácora del catálogo ─────────────────────────────────────
-
-export interface CambioDeCatalogo {
-  catalogo_id: string;
-  accion: string;
-  motivo: string | null;
-  hecho_por: string;
-  hecho_en: string;
-  desde_semana: string;
-}
-
-function ultimo(cambios: CambioDeCatalogo[], catalogoId: string, accion: string): CambioDeCatalogo | undefined {
-  return cambios
-    .filter(c => c.catalogo_id === catalogoId && c.accion === accion)
-    .sort((a, b) => b.hecho_en.localeCompare(a.hecho_en))[0];
-}
-
-function describirCambio(verbo: string, c: CambioDeCatalogo, personas: ReadonlyMap<string, string>): string {
-  return [
-    `${verbo} por ${persona(c.hecho_por, personas)}`,
-    etiquetaFechaHora(c.hecho_en),
-    `desde ${c.desde_semana}`,
-    c.motivo?.trim() || null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-}
-
-export interface Retirada {
-  catalogoId: string;
-  nombre: string;
-  unidad: string;
-  cadencia: string;
-  detalle: string;
-}
-
-/** Instancias retiradas (activo = false), por nombre, con quién y por qué si está en la bitácora. */
-export function retiradas(
-  catalogo: ElementoCatalogo[],
-  cambios: CambioDeCatalogo[],
-  personas: ReadonlyMap<string, string>,
-): Retirada[] {
-  return catalogo
-    .filter(c => !c.activo)
-    .map(c => {
-      const baja = ultimo(cambios, c.id, 'baja');
-      return {
-        catalogoId: c.id,
-        nombre: c.nombre,
-        unidad: c.unidad,
-        cadencia: c.cadencia,
-        detalle: baja ? describirCambio('Retirada', baja, personas) : 'Retirada antes de la bitácora del catálogo',
-      };
-    })
-    .sort((a, b) => a.nombre.localeCompare(b.nombre));
-}
-
-/** "Agregada por … · fecha · desde S50 · motivo" (o reactivada), si está en la bitácora. */
-export function altaDe(catalogoId: string, cambios: CambioDeCatalogo[], personas: ReadonlyMap<string, string>): string | null {
-  const mas = cambios
-    .filter(c => c.catalogo_id === catalogoId && (c.accion === 'alta' || c.accion === 'reactivacion'))
-    .sort((a, b) => b.hecho_en.localeCompare(a.hecho_en))[0];
-  if (!mas) return null;
-  return describirCambio(mas.accion === 'alta' ? 'Agregada' : 'Reactivada', mas, personas);
 }

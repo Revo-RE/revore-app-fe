@@ -16,19 +16,12 @@ import type { ElementoCatalogo } from '../../datos/configuracion.repo';
 import type { ErrorConsola } from '../../nucleo/errores';
 import { textoONulo } from '../../nucleo/formularios';
 import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.component';
-import {
-  cadenciaPorOmision,
-  cadenciasDeUnidad,
-  combinaciones,
-  unidadesDe,
-  validarInstancia,
-} from './configuracion.logica';
+import { UNIDADES_NUEVA, cadenciasDeUnidad, opcionesPosicion, validarInstancia } from './configuracion.logica';
 
 /**
- * Agregar una instancia al catálogo de la rutina: la tienen todos los CSAs
- * desde el lunes siguiente. Solo combinaciones de unidad y cadencia que ya
- * existen en el catálogo (el generador ya sabe generarlas). Guarda con
- * consolas_catalogo_agregar; si la base la rechaza, se queda abierto con su mensaje.
+ * Agregar una instancia al catálogo de la rutina: se genera para todos los CSA
+ * desde el lunes siguiente. Guarda con consolas_catalogo_agregar; si la base la
+ * rechaza, el diálogo se queda abierto con su mensaje tal cual.
  */
 @Component({
   selector: 'app-agregar-instancia',
@@ -36,7 +29,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     dialog {
-      width: min(520px, calc(100vw - 32px));
+      width: min(540px, calc(100vw - 32px));
       border: 1px solid var(--c-borde);
       border-radius: 10px;
       padding: 24px;
@@ -45,11 +38,6 @@ import {
     }
     dialog::backdrop {
       background: rgba(17, 27, 48, 0.45);
-    }
-    .mensaje {
-      margin: 0 0 16px;
-      font-size: 13px;
-      color: var(--c-texto-2);
     }
     .doble {
       display: grid;
@@ -64,41 +52,37 @@ import {
       margin-bottom: 12px;
       cursor: pointer;
     }
+    .pie {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      margin-top: 8px;
+    }
+    .desde {
+      font-size: 13px;
+      color: var(--c-texto-2);
+    }
     .acciones {
       display: flex;
-      justify-content: flex-end;
       gap: 10px;
-      margin-top: 8px;
+      margin-left: auto;
     }
   `,
   template: `
     <dialog #dialogo (cancel)="$event.preventDefault(); cancelar()">
-      <h2 class="c-titulo-seccion">Agregar instancia al catálogo</h2>
-      <p class="mensaje">
-        La tendrán todos los CSAs (PRUEBA incluido) desde {{ desde() }}. La semana en curso no cambia. Para que un
-        CSA no la tenga, quítasela desde su fila.
-      </p>
+      <h2 class="c-titulo-seccion">Agregar instancia</h2>
 
       <label class="c-campo">
         <span>Nombre</span>
         <input #campoNombre class="c-input" type="text" maxlength="80" [(ngModel)]="nombre" [disabled]="guardando()" />
       </label>
-      <label class="c-campo">
-        <span>Nota (opcional)</span>
-        <input
-          class="c-input"
-          type="text"
-          maxlength="300"
-          placeholder="p. ej. incluye la revisión de aprendizajes"
-          [(ngModel)]="notas"
-          [disabled]="guardando()"
-        />
-      </label>
       <div class="doble">
         <label class="c-campo">
           <span>Unidad</span>
           <select class="c-input" [disabled]="guardando()" (change)="elegirUnidad($any($event.target).value)">
-            @for (u of unidades(); track u.valor) {
+            @for (u of unidades; track u.valor) {
               <option [value]="u.valor" [selected]="u.valor === unidad()">{{ u.etiqueta }}</option>
             }
           </select>
@@ -112,16 +96,32 @@ import {
           </select>
         </label>
       </div>
+      <div class="doble">
+        <label class="c-campo">
+          <span>Día sugerido (opcional)</span>
+          <input class="c-input" type="text" placeholder="p. ej. mar–jue" [(ngModel)]="diaSugerido" [disabled]="guardando()" />
+        </label>
+        <label class="c-campo">
+          <span>Posición</span>
+          <select class="c-input" [disabled]="guardando()" (change)="despuesDe = $any($event.target).value">
+            @for (p of posiciones(); track p.valor) {
+              <option [value]="p.valor" [selected]="p.valor === despuesDe">
+                {{ p.valor ? 'Después de ' + p.etiqueta : p.etiqueta }}
+              </option>
+            }
+          </select>
+        </label>
+      </div>
       <label class="c-campo">
-        <span>Día sugerido (opcional)</span>
-        <input class="c-input" type="text" maxlength="30" placeholder="p. ej. mar–jue" [(ngModel)]="diaSugerido" [disabled]="guardando()" />
+        <span>Notas (opcional)</span>
+        <input class="c-input" type="text" placeholder="Qué cuenta como evidencia" [(ngModel)]="notas" [disabled]="guardando()" />
       </label>
       <label class="check">
         <input type="checkbox" [(ngModel)]="requiereEvidencia" [disabled]="guardando()" />
-        Requiere evidencia para marcarla hecha
+        Requiere evidencia
       </label>
       <label class="c-campo">
-        <span>Motivo (opcional)</span>
+        <span>Motivo</span>
         <textarea class="c-input" maxlength="300" [(ngModel)]="motivo" [disabled]="guardando()"></textarea>
       </label>
 
@@ -129,13 +129,16 @@ import {
         <app-aviso-error [error]="e" />
       }
 
-      <div class="acciones">
-        <button type="button" class="c-boton c-boton--secundario" [disabled]="guardando()" (click)="cancelar()">
-          Cancelar
-        </button>
-        <button type="button" class="c-boton" [disabled]="guardando()" (click)="guardar()">
-          {{ guardando() ? 'Guardando…' : 'Agregar' }}
-        </button>
+      <div class="pie">
+        <span class="desde">Se genera para todos los CSA desde {{ desde() }}.</span>
+        <div class="acciones">
+          <button type="button" class="c-boton c-boton--secundario" [disabled]="guardando()" (click)="cancelar()">
+            Cancelar
+          </button>
+          <button type="button" class="c-boton" [disabled]="guardando()" (click)="guardar()">
+            {{ guardando() ? 'Guardando…' : 'Agregar' }}
+          </button>
+        </div>
       </div>
     </dialog>
   `,
@@ -143,7 +146,7 @@ import {
 export class AgregarInstanciaComponent {
   private readonly repo = inject(CatalogoRepo);
 
-  /** Todo el catálogo (activas y retiradas): de ahí salen las combinaciones y los nombres ocupados. */
+  /** El catálogo de los CSA (activas y retiradas): nombres ocupados y posiciones. */
   readonly catalogo = input.required<ElementoCatalogo[]>();
   readonly desde = input.required<string>();
 
@@ -151,16 +154,17 @@ export class AgregarInstanciaComponent {
   readonly agregada = output<string>();
   readonly cerrar = output<void>();
 
-  protected readonly combos = computed(() => combinaciones(this.catalogo()));
-  protected readonly unidades = computed(() => unidadesDe(this.combos()));
-  protected readonly unidad = signal('proyecto');
-  protected readonly cadencia = signal('');
-  protected readonly cadencias = computed(() => cadenciasDeUnidad(this.combos(), this.unidad()));
+  protected readonly unidades = UNIDADES_NUEVA;
+  protected readonly unidad = signal('portafolio');
+  protected readonly cadencia = signal('semanal');
+  protected readonly cadencias = computed(() => cadenciasDeUnidad(this.unidad()));
+  protected readonly posiciones = computed(() => opcionesPosicion(this.catalogo()));
 
   protected nombre = '';
-  protected notas = '';
   protected diaSugerido = '';
+  protected notas = '';
   protected requiereEvidencia = true;
+  protected despuesDe = '';
   protected motivo = '';
   protected readonly guardando = signal(false);
   protected readonly error = signal<ErrorConsola | null>(null);
@@ -170,29 +174,20 @@ export class AgregarInstanciaComponent {
 
   constructor() {
     afterNextRender(() => {
-      const unidades = this.unidades().map(u => u.valor);
-      if (!unidades.includes(this.unidad())) this.unidad.set(unidades[0] ?? '');
-      this.cadencia.set(cadenciaPorOmision(this.combos(), this.unidad()));
       this.dialogo().nativeElement.showModal();
       this.campoNombre().nativeElement.focus();
     });
   }
 
+  /** "Según contrato" solo existe por cliente: si la unidad cambia, la cadencia vuelve a semanal. */
   protected elegirUnidad(unidad: string): void {
     this.unidad.set(unidad);
-    this.cadencia.set(cadenciaPorOmision(this.combos(), unidad));
+    if (!cadenciasDeUnidad(unidad).some(c => c.valor === this.cadencia())) this.cadencia.set('semanal');
   }
 
   protected async guardar(): Promise<void> {
     const invalido = validarInstancia(
-      {
-        nombre: this.nombre,
-        unidad: this.unidad(),
-        cadencia: this.cadencia(),
-        diaSugerido: this.diaSugerido,
-        notas: this.notas,
-      },
-      this.combos(),
+      { nombre: this.nombre, unidad: this.unidad(), cadencia: this.cadencia(), motivo: this.motivo },
       this.catalogo(),
     );
     if (invalido) {
@@ -208,7 +203,8 @@ export class AgregarInstanciaComponent {
       diaSugerido: textoONulo(this.diaSugerido),
       notas: textoONulo(this.notas),
       requiereEvidencia: this.requiereEvidencia,
-      motivo: textoONulo(this.motivo),
+      despuesDe: this.despuesDe || null,
+      motivo: this.motivo.trim(),
     });
     this.guardando.set(false);
     if (r.ok) this.agregada.emit(r.datos.desdeSemana || this.desde());

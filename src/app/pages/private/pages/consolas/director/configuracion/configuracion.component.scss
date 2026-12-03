@@ -1,11 +1,17 @@
 .config {
-  &__cabeza { margin-bottom: 14px; }
+  &__cabeza { margin-bottom: 16px; }
 
   &__sub {
     margin: 0;
     max-width: 760px;
     font-size: 14px;
     color: var(--c-texto-2);
+  }
+
+  &__titulo-csa {
+    margin: 32px 0 12px;
+    font-size: 16px;
+    font-weight: 700;
   }
 
   &__controles {
@@ -26,7 +32,7 @@
     .c-chips { margin: 0; }
   }
 
-  // ─── Catálogo: una tabla limpia, una fila por instancia ─────────────────
+  // ─── Tablas limpias: catálogo y rutina del CSA ──────────────────────────
 
   &__catalogo {
     border: 1px solid var(--c-borde);
@@ -57,6 +63,8 @@
     color: var(--c-acero);
   }
 
+  &__relleno { padding: 12px 20px; }
+
   &__marco { overflow-x: auto; }
 
   &__tabla {
@@ -86,7 +94,11 @@
       &:first-child { padding-left: 20px; }
     }
 
+    > tbody > tr + tr > td,
     tbody + tbody { border-top: 1px solid var(--c-borde); }
+
+    // Retiradas: se ven, pero en segundo plano.
+    &--apagada td:not(.config__accion) { color: var(--c-acero); }
   }
 
   &__oculto {
@@ -98,17 +110,11 @@
     white-space: nowrap;
   }
 
-  &__fila {
-    td:nth-child(2),
-    td:nth-child(3) { white-space: nowrap; }
+  &__nowrap { white-space: nowrap; }
 
-    // Por evento o quitada para este CSA: se ve, pero en segundo plano.
-    &--apagada td:not(.config__accion) { color: var(--c-acero); }
-  }
+  &__texto-2 { color: var(--c-texto-2); }
 
   &__nombre { font-weight: 700; }
-
-  &__clientes { color: var(--c-texto-2); }
 
   &__sub-celda {
     margin-top: 2px;
@@ -122,6 +128,42 @@
     white-space: nowrap;
   }
 
+  // "Activa" o "Desde S50" (todavía no se genera): acento naranja, pequeño.
+  &__estado {
+    display: inline-block;
+    padding: 1px 10px;
+    border: 1px solid var(--c-borde);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--c-acero);
+    white-space: nowrap;
+
+    &--nueva {
+      border-color: var(--c-acento);
+      color: var(--c-marino);
+    }
+  }
+
+  &__retiradas {
+    border-top: 1px solid var(--c-borde);
+
+    > summary {
+      padding: 10px 20px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--c-acero);
+    }
+
+    .config__tabla { border-top: 1px solid var(--c-borde); }
+  }
+
+  &__fila {
+    // Por evento o quitada a este CSA: se ve, pero en segundo plano.
+    &--apagada td:not(.config__accion) { color: var(--c-acero); }
+  }
+
   // Fila abierta con "Editar": marca fina a la izquierda y fondo suave.
   &__grupo--abierto {
     background: var(--c-fondo);
@@ -131,6 +173,23 @@
   &__detalle > td {
     padding-top: 0;
     padding-right: 20px;
+  }
+
+  &__banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 10px;
+    padding: 10px 14px;
+    border: 1px solid var(--c-borde);
+    border-left: 3px solid var(--c-acento);
+    border-radius: 6px;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: help;
   }
 
   &__bloque {
@@ -223,59 +282,22 @@
 
   &__pie {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
+    justify-content: flex-end;
     margin-top: 12px;
     padding-top: 10px;
     border-top: 1px solid var(--c-borde);
   }
 
-  &__alta {
-    font-size: 12px;
-    color: var(--c-acero);
-  }
-
-  &__acciones {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-left: auto;
-  }
-
-  // ─── Plegables: retiradas e historial ───────────────────────────────────
+  // ─── Plegables: historiales ─────────────────────────────────────────────
 
   &__plegable {
-    margin-top: 20px;
+    margin-top: 16px;
 
     > summary {
       cursor: pointer;
       font-size: 14px;
       font-weight: 700;
       margin-bottom: 10px;
-    }
-  }
-
-  &__retiradas {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--c-borde);
-    border-radius: 10px;
-    background: #fff;
-
-    > li {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 12px 20px;
-      font-size: 13px;
-
-      & + li { border-top: 1px solid var(--c-borde); }
-
-      strong { margin-right: 8px; }
     }
   }
 
@@ -292,6 +314,7 @@
     right: 24px;
     bottom: 24px;
     z-index: 20;
+    max-width: min(520px, calc(100vw - 48px));
     padding: 12px 18px;
     border-radius: 8px;
     background: var(--c-marino);

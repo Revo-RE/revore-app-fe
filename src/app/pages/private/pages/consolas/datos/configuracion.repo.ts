@@ -3,17 +3,21 @@ import { ClienteConsolaService, leer } from './cliente-consola.service';
 import type { Database, Json } from '../nucleo/supabase.types';
 import type { Fila } from '../nucleo/tipos';
 import { exito, type Resultado } from '../nucleo/resultado';
+import { textoDe } from './catalogo.repo';
 
 // Configuración de la rutina (pestaña del director). Qué reuniones genera el
 // sistema cada lunes para cada CSA: agrupar proyectos en una sola reunión,
 // cambiar la cadencia o dejar de generar una.
 //
-// Todo pasa por tres funciones, solo para directores (la base lo revisa y
+// Todo pasa por estas funciones, solo para directores (la base lo revisa y
 // rechaza al conector de Claude con hint 'sin_acceso'):
 //   - consolas_config_cartera: clientes y proyectos del CSA.
-//   - consolas_config_plan: lo que se generaría una semana (sin semana: la próxima).
+//   - consolas_config_plan: lo que se generaría una semana (sin semana: la próxima),
+//     con `quitada_del_csa` si la instancia se le quitó al CSA.
 //   - consolas_config_guardar: las reglas de un elemento para un cliente (o para
 //     el CSA, en los de cartera). Reemplaza las anteriores; [] = volver al estándar.
+//   - consolas_config_quitar_de_csa / consolas_config_devolver_a_csa: quitarle una
+//     instancia a un CSA, o devolvérsela. Sus reglas por cliente se quedan guardadas.
 // `rutina_config` (las reglas, vigentes y reemplazadas) solo se lee.
 // Los cambios aplican desde la próxima semana; la semana en curso no cambia.
 
@@ -81,11 +85,13 @@ export type ReglaConfig = Pick<
   | 'baja_motivo'
 >;
 
-/** Un elemento del catálogo (activo o retirado): la tabla, el historial y las combinaciones para agregar. */
+/** Un elemento del catálogo del CSA (activo o retirado). `vigente_desde` null = desde siempre. */
 export type ElementoCatalogo = Pick<
   Fila<'rutina_catalogo'>,
-  'id' | 'nombre' | 'cadencia' | 'unidad' | 'orden' | 'activo' | 'dia_sugerido' | 'notas'
+  'id' | 'nombre' | 'cadencia' | 'unidad' | 'orden' | 'activo' | 'dia_sugerido' | 'notas' | 'vigente_desde'
 >;
+
+const COLUMNAS_CATALOGO = 'id, nombre, cadencia, unidad, orden, activo, dia_sugerido, notas, vigente_desde';
 
 /**
  * Una reunión de `p_reuniones`. Elementos por proyecto: una por reunión
@@ -183,9 +189,32 @@ export class ConfiguracionRepo {
     );
   }
 
-  catalogo(): Promise<Resultado<ElementoCatalogo[]>> {
-    return leer(
-      this.cliente.lectura('rutina_catalogo').select('id, nombre, cadencia, unidad, orden, activo, dia_sugerido, notas').order('orden'),
+  /** Quitarle una instancia al CSA desde el lunes siguiente (motivo obligatorio). Regresa esa semana. */
+  async quitarDeCsa(usuarioId: string, catalogoId: string, motivo: string): Promise<Resultado<string>> {
+    const r = await leer(
+      this.cliente.funcion('consolas_config_quitar_de_csa', {
+        p_usuario_id: usuarioId,
+        p_catalogo_id: catalogoId,
+        p_motivo: motivo,
+      }),
     );
+    return r.ok ? exito(textoDe(r.datos, 'desde_semana')) : r;
+  }
+
+  /** Devolverle la instancia al CSA, con sus reglas por cliente. Regresa la semana desde la que aplica. */
+  async devolverACsa(usuarioId: string, catalogoId: string, motivo: string | null): Promise<Resultado<string>> {
+    const r = await leer(
+      this.cliente.funcion('consolas_config_devolver_a_csa', {
+        p_usuario_id: usuarioId,
+        p_catalogo_id: catalogoId,
+        ...(motivo ? { p_motivo: motivo } : {}),
+      }),
+    );
+    return r.ok ? exito(textoDe(r.datos, 'desde_semana')) : r;
+  }
+
+  /** El catálogo de los CSA (`rol = 'csa'`), activas y retiradas, en `orden`. */
+  catalogo(): Promise<Resultado<ElementoCatalogo[]>> {
+    return leer(this.cliente.lectura('rutina_catalogo').select(COLUMNAS_CATALOGO).eq('rol', 'csa').order('orden'));
   }
 }

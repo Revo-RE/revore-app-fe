@@ -2534,6 +2534,7 @@ export type Database = {
           requiere_evidencia: boolean
           rol: string
           unidad: string
+          vigente_desde: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2549,6 +2550,7 @@ export type Database = {
           requiere_evidencia?: boolean
           rol?: string
           unidad: string
+          vigente_desde?: string | null
         }
         Update: {
           activo?: boolean
@@ -2563,8 +2565,48 @@ export type Database = {
           requiere_evidencia?: boolean
           rol?: string
           unidad?: string
+          vigente_desde?: string | null
         }
         Relationships: []
+      }
+      rutina_catalogo_cambios: {
+        Row: {
+          accion: string
+          catalogo_id: string
+          desde_semana: string
+          en: string
+          id: string
+          motivo: string
+          por: string
+        }
+        ComputedFields: never
+        Insert: {
+          accion: string
+          catalogo_id: string
+          desde_semana: string
+          en?: string
+          id?: string
+          motivo: string
+          por: string
+        }
+        Update: {
+          accion?: string
+          catalogo_id?: string
+          desde_semana?: string
+          en?: string
+          id?: string
+          motivo?: string
+          por?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rutina_catalogo_cambios_catalogo_id_fkey"
+            columns: ["catalogo_id"]
+            isOneToOne: false
+            referencedRelation: "rutina_catalogo"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       rutina_config: {
         Row: {
@@ -3710,6 +3752,27 @@ export type Database = {
           usuario_id: string
         }[]
       }
+      consolas_catalogo_agregar: {
+        Args: {
+          p_cadencia: string
+          p_despues_de?: string
+          p_dia_sugerido?: string
+          p_motivo: string
+          p_nombre: string
+          p_notas?: string
+          p_requiere_evidencia?: boolean
+          p_unidad: string
+        }
+        Returns: Json
+      }
+      consolas_catalogo_reactivar: {
+        Args: { p_catalogo_id: string; p_motivo: string }
+        Returns: Json
+      }
+      consolas_catalogo_retirar: {
+        Args: { p_catalogo_id: string; p_motivo: string }
+        Returns: Json
+      }
       consolas_config_cartera: {
         Args: { p_usuario_id: string }
         Returns: {
@@ -3718,6 +3781,10 @@ export type Database = {
           proyecto_id: string
           proyecto_nombre: string
         }[]
+      }
+      consolas_config_devolver_a_csa: {
+        Args: { p_catalogo_id: string; p_motivo?: string; p_usuario_id: string }
+        Returns: Json
       }
       consolas_config_guardar: {
         Args: {
@@ -3751,10 +3818,15 @@ export type Database = {
           proyecto_id: string
           proyecto_ids: string[]
           proyecto_nombres: string[]
+          quitada_del_csa: boolean
           se_genera: boolean
           semana: string
           unidad: string
         }[]
+      }
+      consolas_config_quitar_de_csa: {
+        Args: { p_catalogo_id: string; p_motivo: string; p_usuario_id: string }
+        Returns: Json
       }
       consolas_csa_de_sesion: {
         Args: Record<PropertyKey, never>
