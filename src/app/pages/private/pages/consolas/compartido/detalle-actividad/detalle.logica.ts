@@ -1,8 +1,10 @@
-// Lectura del `detalle` de una actividad o propuesta. Claude lo escribe en líneas
-// con etiqueta ("Contexto:", "Qué incluye:", "Entregable:", "Depende de:",
-// "Hora:") y, al aceptar, la base agrega "Cita de la nota: «…»" y, en lo acordado
-// en conversación, "Fuente: …" y "Nota de la reunión: …". Si no hay etiquetas,
-// es texto. Las ligas (http/https) se muestran como ligas.
+// Lectura del `detalle` de una actividad o propuesta, tal como lo escribe la base:
+// bloques separados por una línea vacía, cada uno con su etiqueta ("Contexto:",
+// "Qué incluye:", "Entregable:", "Depende de:", "Hora:", "Responsable
+// propuesto:", "Fuente:", "Nota de la reunión:") y "Cita de la nota: «…»", que
+// se muestra como cita. Un bloque puede traer dos líneas con etiqueta (la
+// "Fuente" de lo acordado en vivo y su "Nota de la reunión"). Si no hay
+// etiquetas, es texto. Las ligas (http/https) se muestran como ligas.
 
 export interface CampoDetalle {
   etiqueta: string;
@@ -23,6 +25,7 @@ const ETIQUETAS: Record<string, string> = {
   entregable: 'Entregable',
   'depende de': 'Depende de',
   hora: 'Hora',
+  'responsable propuesto': 'Responsable propuesto',
   fuente: 'Fuente',
   'nota de la reunion': 'Nota de la reunión',
 };
@@ -48,28 +51,45 @@ export function leerDetalle(texto: string | null): DetalleLeido {
   const campos: CampoDetalle[] = [];
   const sueltas: string[] = [];
   let cita: string | null = null;
+  /** El campo (o la cita) que sigue abierto: las líneas sin etiqueta del mismo bloque lo continúan. */
   let ultimo: CampoDetalle | null = null;
+  let enCita = false;
 
   for (const linea of (texto ?? '').split(/\r?\n/)) {
-    if (!linea.trim()) continue;
+    if (!linea.trim()) {
+      // Línea vacía: termina el bloque.
+      ultimo = null;
+      enCita = false;
+      continue;
+    }
     const m = LINEA_CON_ETIQUETA.exec(linea);
     const etiqueta = m ? clave(m[1]) : '';
+    const pareceEtiqueta = !!m && INICIO_DE_LINEA_NUEVA.test(linea);
     if (m && etiqueta === CITA) {
-      cita = sinComillas(m[2]) || null;
+      cita = m[2].trim();
+      enCita = true;
       ultimo = null;
     } else if (m && ETIQUETAS[etiqueta]) {
       ultimo = { etiqueta: ETIQUETAS[etiqueta], valor: m[2].trim() };
       campos.push(ultimo);
-    } else if (ultimo && !(m && INICIO_DE_LINEA_NUEVA.test(linea))) {
-      // Continuación de la línea con etiqueta anterior.
+      enCita = false;
+    } else if (enCita && !pareceEtiqueta) {
+      cita = `${cita ?? ''} ${linea.trim()}`.trim();
+    } else if (ultimo && !pareceEtiqueta) {
+      // Continuación de la línea con etiqueta anterior, en el mismo bloque.
       ultimo.valor = `${ultimo.valor} ${linea.trim()}`.trim();
     } else {
       // Texto suelto, o una etiqueta que no conocemos ("Lugar: …"): va tal cual.
       sueltas.push(linea.trim());
       ultimo = null;
+      enCita = false;
     }
   }
-  return { campos, cita, texto: sueltas.length ? sueltas.join('\n') : null };
+  return {
+    campos,
+    cita: cita ? sinComillas(cita) || null : null,
+    texto: sueltas.length ? sueltas.join('\n') : null,
+  };
 }
 
 // ─── Ligas dentro del texto ────────────────────────────────────────────────
@@ -81,8 +101,13 @@ export interface ParteTexto {
 }
 
 const LIGA = /https?:\/\/[^\s<>«»"“”]+/g;
+const SOLO_LIGA = /^https?:\/\/[^\s<>«»"“”]+$/;
 /** Puntuación que cierra la frase, no la liga. */
 const PUNTUACION_FINAL = /[.,;:!?'’]$/;
+/** Entre el título de la nota y su liga. Los títulos traen " - " (guion): se parte en la última raya. */
+const SEPARADOR_NOTA = ' — ';
+/** Campos que la base escribe como "{título de la nota} — {url}". */
+const CAMPOS_CON_NOTA = new Set(['Fuente', 'Nota de la reunión']);
 
 function recortarLiga(url: string): string {
   let u = url;
@@ -108,4 +133,27 @@ export function conLigas(texto: string | null): ParteTexto[] {
   }
   if (desde < texto.length) partes.push({ texto: texto.slice(desde), url: null });
   return partes;
+}
+
+/**
+ * "{título de la nota} — {url}" → título y liga, partiendo en la ÚLTIMA raya
+ * (" — "). null si lo que sigue a la raya no es una liga, p. ej. "acordado en
+ * conversación — {contexto} (sin nota de reunión)".
+ */
+export function ligaDeNota(valor: string): { titulo: string; url: string } | null {
+  const i = valor.lastIndexOf(SEPARADOR_NOTA);
+  if (i < 0) return null;
+  const url = valor.slice(i + SEPARADOR_NOTA.length).trim();
+  if (!SOLO_LIGA.test(url)) return null;
+  const titulo = valor.slice(0, i).trim();
+  return { titulo: titulo || url, url };
+}
+
+/** Cómo se muestra el valor de un campo: "Fuente" y "Nota de la reunión" con la nota como liga. */
+export function partesDeCampo(campo: CampoDetalle): ParteTexto[] {
+  if (CAMPOS_CON_NOTA.has(campo.etiqueta)) {
+    const nota = ligaDeNota(campo.valor);
+    if (nota) return [{ texto: nota.titulo, url: nota.url }];
+  }
+  return conLigas(campo.valor);
 }

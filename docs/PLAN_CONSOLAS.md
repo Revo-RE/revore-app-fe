@@ -118,7 +118,7 @@ la marca y la idea de la pantalla de usuarios.
 |---|---|
 | Axel aplicó `20261204020000_consolas_propuestas_sin_nota` y `20261204030000_consolas_vincular_nota`. Claude registra compromisos que el CSA le dicta en una junta (`origen = 'conversacion'`, con `contexto`) antes de que exista la nota de Gemini, y les vincula la nota al terminar. Siguen siendo propuestas: se completan, aceptan o descartan igual, con las mismas funciones. | Tipos regenerados; ni funciones ni migraciones nuevas en la app. |
 | En lo acordado en vivo, `documento_id`, `documento_url` y `documento_titulo` son null hasta que se vincula la nota. Al vincularla, la base llena esos campos y crea la propuesta de evidencia (`vinculo = true`). | Propuestas agrupa por `documento_id` y, sin nota, por `contexto` + `reunion_fecha`. Toda liga a la nota es a prueba de null. |
-| Al aceptar, la base escribe en el detalle "Fuente: acordado en conversación · {contexto}" y, si hay nota, "Nota de la reunión: …". | El detalle (Propuestas y Compromisos) lee "Hora", "Fuente" y "Nota de la reunión" como etiquetas y muestra las ligas como ligas. |
+| Formato del detalle (corrección de Axel, 3 dic): bloques separados por una línea vacía, con las etiquetas "Contexto:", "Qué incluye:", "Entregable:", "Depende de:", "Hora:", "Cita de la nota: «…»", "Responsable propuesto:", "Fuente:" y "Nota de la reunión:". "Fuente:" es "{título de la nota} — {url}" (nota de Gemini), "acordado en conversación — {contexto} (sin nota de reunión)" (dictado sin nota) o "acordado en conversación — {contexto}" seguido, en el mismo bloque, de "Nota de la reunión: {título} — {url}". Si la nota se vincula después de aceptar, "Nota de la reunión" llega como bloque propio al final. | El detalle (Propuestas y Compromisos) lee esas etiquetas; la línea vacía cierra el campo. En "Fuente" y "Nota de la reunión", "{título} — {url}" se parte en la ÚLTIMA raya (los títulos traen " - ") y se muestra como liga con el título. |
 
 ---
 
@@ -705,10 +705,13 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
     (responsable, fecha y métrica), "Descartar" con motivo, "Aceptar todo".
   - Resueltas: la columna Nota dice "Acordado en conversación" (con el contexto en el
     tooltip) cuando no hay liga.
-  - Detalle (aquí y en Compromisos): "Hora", "Fuente" y "Nota de la reunión" se leen como
-    etiquetas; cualquier liga http/https del detalle se abre en pestaña nueva. Una línea
-    con una etiqueta desconocida ("Lugar: …") ya no se pega al campo anterior: se muestra
-    como texto.
+  - Detalle (aquí y en Compromisos): bloques separados por línea vacía; "Hora",
+    "Responsable propuesto", "Fuente" y "Nota de la reunión" se leen como etiquetas. En
+    "Fuente" y "Nota de la reunión", "{título} — {url}" sale como liga con el título de la
+    nota; la Fuente de lo dictado sin nota es texto. Cualquier otra liga http/https del
+    detalle se muestra tal cual. Todas abren en pestaña nueva. La línea vacía cierra el
+    campo, y una línea con una etiqueta desconocida ("Lugar: …") no se pega al campo
+    anterior: se muestra como texto.
 
 **2. Compromisos y actividades (mockup 03) · fase 2, construida**
 
@@ -1243,8 +1246,8 @@ claude.ai con el conector Revore_supabase). Los títulos de prueba empiezan con 
    evidencia que creó el vínculo y el chip "Acordado en vivo" (el contexto sale al pasar
    el mouse). El grupo "Acordado en conversación" ya no está.
 3. **Aceptar.** Completar lo que falte y aceptar. En Compromisos, el detalle del
-   compromiso muestra "Hora: 10:00", "Fuente: acordado en conversación · …" y "Nota de la
-   reunión" con la liga, que abre la nota en pestaña nueva. En Propuestas → "Ver
+   compromiso muestra "Hora: 10:00", "Fuente: acordado en conversación — …" y "Nota de la
+   reunión" con el título de la nota como liga, que la abre en pestaña nueva. En Propuestas → "Ver
    resueltas", la columna Nota liga a la nota.
 4. **Notas de Gemini:** los grupos de siempre se ven y funcionan igual (título, fecha,
    "Abrir nota", evidencia, "Aceptar todo"), ordenados por fecha junto con los de
@@ -1293,10 +1296,12 @@ claude.ai con el conector Revore_supabase). Los títulos de prueba empiezan con 
   con activas); el hint `catalogo` en `errores.spec.ts`.
 - Acordado en vivo: `propuestas.logica.spec.ts` (sin nota agrupa por contexto y fecha;
   con la nota vinculada se junta con su grupo y su evidencia; notas y conversaciones por
-  fecha; la clave del grupo); `detalle.logica.spec.ts` ("Hora", "Fuente" y "Nota de la
-  reunión", etiqueta desconocida que no se pega, ligas en el texto con puntuación y
-  paréntesis, solo http/https).
-- Total: 173 pruebas, todas pasan contra los tipos generados.
+  fecha; la clave del grupo); `detalle.logica.spec.ts` (las formas que escribe la base:
+  nota de Gemini, dictado sin nota, dictado con la nota ya vinculada y nota vinculada
+  después como bloque propio; la línea vacía cierra el campo; cita en dos líneas; título y
+  liga partidos en la última raya; etiqueta desconocida que no se pega; ligas en el texto
+  con puntuación y paréntesis, solo http/https).
+- Total: 181 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta

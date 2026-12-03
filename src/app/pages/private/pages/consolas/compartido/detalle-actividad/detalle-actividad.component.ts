@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { conLigas, leerDetalle } from './detalle.logica';
+import { conLigas, leerDetalle, partesDeCampo } from './detalle.logica';
 
 /**
  * Muestra el detalle: las líneas con etiqueta como una lista corta, el resto
  * como texto y la cita de la nota como cita, con "Abrir nota" si hay liga.
- * Las ligas escritas en el detalle ("Nota de la reunión: https://…") se abren.
+ * En "Fuente" y "Nota de la reunión" la nota sale como liga con su título; las
+ * demás ligas del detalle, tal cual. Todas abren en pestaña nueva.
  */
 @Component({
   selector: 'app-detalle-actividad',
@@ -68,7 +69,7 @@ export class DetalleActividadComponent {
 
   protected readonly leido = computed(() => leerDetalle(this.texto()));
   protected readonly campos = computed(() =>
-    this.leido().campos.map(c => ({ etiqueta: c.etiqueta, partes: conLigas(c.valor) })),
+    this.leido().campos.map(c => ({ etiqueta: c.etiqueta, partes: partesDeCampo(c) })),
   );
   /** El texto sin etiqueta, en pedazos: texto y ligas. */
   protected readonly partesTexto = computed(() => conLigas(this.leido().texto));
