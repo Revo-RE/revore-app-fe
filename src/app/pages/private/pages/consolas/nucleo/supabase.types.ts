@@ -23,6 +23,7 @@ export type Database = {
           creado_en: string
           creado_por: string | null
           csa_nombre: string
+          cumplida_en: string | null
           detalle: string | null
           estatus: string
           evidencia_url: string | null
@@ -50,6 +51,7 @@ export type Database = {
           creado_en?: string
           creado_por?: string | null
           csa_nombre: string
+          cumplida_en?: string | null
           detalle?: string | null
           estatus?: string
           evidencia_url?: string | null
@@ -76,6 +78,7 @@ export type Database = {
           creado_en?: string
           creado_por?: string | null
           csa_nombre?: string
+          cumplida_en?: string | null
           detalle?: string | null
           estatus?: string
           evidencia_url?: string | null
@@ -3607,6 +3610,22 @@ export type Database = {
       consolas_editar_propuesta: {
         Args: { p_cambios: Json; p_id: string }
         Returns: undefined
+      }
+      consolas_estadisticas: {
+        Args: { p_semana?: string }
+        Returns: {
+          compromisos_a_tiempo: number
+          compromisos_vencen: number
+          csa_nombre: string
+          en_curso: boolean
+          es_prueba: boolean
+          proyectos: number
+          rutina_hechas: number
+          rutina_saltadas: number
+          rutina_total: number
+          semana: string
+          vencidos_sin_gestion: number
+        }[]
       }
       consolas_evidencia_de_nota: {
         Args: { p_documento_id: string; p_instancia_id: string }
