@@ -31,6 +31,15 @@ describe('consolas · traducirError', () => {
       expect(e.mensaje).toBe('Esa instancia ya tiene evidencia.');
     });
 
+    it('estadísticas: sin_acceso y semana muestran el mensaje de la base', () => {
+      const sinAcceso = traducirError(pg('P0001', 'Solo los directores ven las estadísticas.', 'sin_acceso'));
+      expect(sinAcceso.tipo).toBe('permiso');
+      expect(sinAcceso.mensaje).toBe('Solo los directores ven las estadísticas.');
+      const semana = traducirError(pg('P0001', 'La semana 2027-S10 todavía no empieza.', 'semana'));
+      expect(semana.tipo).toBe('validacion');
+      expect(semana.mensaje).toBe('La semana 2027-S10 todavía no empieza.');
+    });
+
     it('el hint manda aunque el SQLSTATE sea otro, y tolera mayúsculas y espacios', () => {
       expect(traducirError(pg('XX000', 'x', ' Sellado ')).tipo).toBe('sellado');
     });

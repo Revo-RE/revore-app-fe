@@ -80,6 +80,16 @@ la marca y la idea de la pantalla de usuarios.
 | Compromisos: cliente · proyecto en cada fila, y "Cliente / proyecto" editable (de la cartera; las tres columnas juntas). | Pantalla 2. |
 | A la rutina de `PRUEBA` se agregó un proyecto de prueba (Grupo San Carlos — INFORMACION GENERAL). | Cada CSA ve los clientes y proyectos de su propia rutina, PRUEBA incluido (antes PRUEBA no veía ninguno). Nunca se mezclan filas de PRUEBA con las de un CSA real. Pregunta 16 resuelta. |
 
+**3 dic 2026 (Estadísticas):**
+
+| Decisión | Efecto en el plan |
+|---|---|
+| Pestaña "Estadísticas" del director, de una sola fuente: `consolas_estadisticas(p_semana)` (migración `20261203000000_consolas_estadisticas`, solo directores). | Pantalla 7, ruta `director/estadisticas`. |
+| La base pone `actividades.cumplida_en` y `actualizado_en`; la app no los manda nunca. | Ya era así: la app solo lee `actualizado_en` para ordenar. |
+| Umbrales provisionales (pendientes de firma de Pancho): % verde ≥ 80, ámbar 65–79, rojo < 65; vencidos sin gestión verde 0, ámbar 1–2, rojo ≥ 3. | Una constante: `UMBRALES_ESTADISTICAS`. |
+| Semáforo con los colores de la app (`$aux-color`: success, warning, error). | Tokens `--c-verde`, `--c-ambar`, `--c-rojo` en `_consolas.scss`. Pregunta 10: resuelta para Estadísticas. |
+| La fila de PRUEBA se ve en Estadísticas (al final, apagada, "PRUEBA · cuenta de prueba") y nunca cuenta en las tarjetas. | Excepción a "el director no ve PRUEBA por omisión" para esta pestaña. |
+
 ---
 
 ## 1. Lo que hay hoy
@@ -288,7 +298,7 @@ Todas cuelgan de `/dashboard/consolas`:
 | 4 | `csa/portafolio` | Portafolio | CSA 01 | csa, director | 3 |
 | 5 | `csa/cliente/:desarrolladorId` | Expediente del cliente | CSA 02 | csa, director | 3 |
 | 6 | `csa/plantillas` | Plantillas: el estándar | CSA 05 | csa lee y aplica; director además importa | 4 |
-| 7 | `csa/estadisticas` | Estadísticas | CSA 06 | director | 4 |
+| 7 | `director/estadisticas` | Estadísticas (pestaña después de Rutina) | CSA 06 | director | 3 dic |
 | 8 | `director/portafolio` | Portafolio hoy | Director 1 | director | 5 |
 | 9 | `director/escalamientos` | Escalamientos | Director 2 | director | 5 |
 | 10 | `director/actividades` | Actividades (reusa la 2, sin filtro de CSA) | Director 4 | director | 5 |
@@ -487,8 +497,10 @@ detalle técnico.
   consola. Los títulos de cada pantalla van en marino. Errores y avisos usan marino.
   **Excepción (Axel, 2 dic):** las marcas "Falta" de las tarjetas de Propuestas van en
   naranja RevoRE, con texto marino oscuro para que se lean.
-- **Semáforo:** verde, ámbar y rojo apagados del mockup (`#2F7D5B`, `#9C6F1E`,
-  `#A8342F`). Están fuera de la paleta y siguen pendientes de aprobación (pregunta 10).
+- **Semáforo:** los colores de la app (`$aux-color` de `src/theme/_theme.scss`:
+  success, warning, error) como tokens `--c-verde`, `--c-ambar`, `--c-rojo`. Los usa
+  Estadísticas; Rutina y Compromisos siguen en marino y gris. La app no tiene modo
+  oscuro: si llega, se redefinen los tokens y nada más cambia.
 - **Tipografía:** Inter, ya cargada en `src/theme/_fonts.scss`. Pesos: 800 títulos,
   700 subtítulos, 400 cuerpo y 600 labels; labels en mayúsculas de 11px.
 - **Clases compartidas:** `c-label`, `c-titulo-seccion`, `c-tarjeta`, `c-datos`,
@@ -761,12 +773,31 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
   calculado). Una sola petición es una sola transacción. Antes avisa si esa plantilla ya
   se aplicó a ese proyecto.
 
-**7. Estadísticas (mockup 06), solo director · fase 4**
+**7. Estadísticas (mockup 06), solo director · construida el 3 dic**
 
-- **Lee:** `rutina_instancias` de las últimas 4 semanas (semana, CSA, estatus y
-  `sin_hallazgos`), `actividades` (CSA, estatus y vencimiento) y los checklists
-  aplicados.
+- **Lee:** solo `rpc('consolas_estadisticas', { p_semana })`: una fila por CSA y semana,
+  de las 4 semanas que terminan en `p_semana` (sin semana: la en curso). Los conteos
+  los hace la base. Errores `P0001` con hint `sin_acceso` o `semana`: se muestra el
+  mensaje de la base.
 - **Escribe:** nada.
+- **En pantalla:**
+  - Título "Estadísticas" y el subtítulo de la vista del director. Sin botón del
+    copiloto ni tarjeta "Proyectos en rojo".
+  - Chips de semana (S46 S47 S48 S49): las 4 de la primera carga, fijas, sin las semanas
+    en que ninguna fila tiene rutina. Elegir una pide sus 4 semanas. En la semana en
+    curso: "Semana en curso · cifras parciales" y colores neutros.
+  - Tarjetas (sin `es_prueba`): Rutina a tiempo · empresa (Σ hechas / Σ (total −
+    saltadas)), Compromisos a tiempo (Σ a tiempo / Σ vencen), Instancias saltadas
+    (neutra). Sin base: "—".
+  - Tabla por CSA: CSA (liga a Compromisos con `?csa=`), Proyectos, Rutina de la semana
+    (barra + "hechas/(total − saltadas)", "· n saltadas", tooltip "9 hechas · 1
+    pendiente · 0 saltadas"), Compromisos a tiempo (barra + %, tooltip "7 de 9 a
+    tiempo", "—" sin base), Vencidos sin gestión (hoy), 4 semanas (barras por semana,
+    hueco si no hubo rutina, la en curso neutra, tooltip "S48 · 3/3 · 100%").
+  - Borde izquierdo de la fila: el peor color de rutina y compromisos; neutro en la
+    semana en curso o si los dos son "—".
+  - Encabezados con las definiciones de la base como tooltip.
+  - PRUEBA al final, apagada, "PRUEBA · cuenta de prueba"; nunca en las tarjetas.
 
 ### Consola del Director (solo lo que no depende del estándar del director)
 
@@ -1012,6 +1043,22 @@ ni métrica con "Fecha inferida"; otra con `responsable_rol` vacío, dos nombres
 5. "Aceptar todo" en una nota con una tarjeta incompleta se detiene ahí y la nombra.
 6. Las notas de Claude siguen ahí después de editar campos.
 
+**Pasos de prueba de Estadísticas (3 dic)** (Axel = director; Valentina = CSA `PRUEBA`):
+
+1. Director: la pestaña "Estadísticas" aparece (después de Rutina). Valentina: no hay
+   pestaña, y la función desde su sesión responde "Solo los directores ven las
+   estadísticas.".
+2. Abre en la semana en curso con "Semana en curso · cifras parciales" y colores neutros.
+   Hasta 4 chips; las semanas sin rutina no aparecen.
+3. Elegir la semana pasada: aparecen los colores y los bordes de fila; las barras de
+   "4 semanas" terminan en esa semana.
+4. Un CSA y una semana contra la pestaña Rutina: "hechas/(total − saltadas)" coincide.
+5. Valentina marca hecha una instancia de PRUEBA: al recargar solo cambia la fila de
+   PRUEBA; las tarjetas no.
+6. Valentina marca `cumplida` un compromiso de PRUEBA que vence hoy: cuenta "a tiempo" en
+   la fila de PRUEBA. Al reabrirlo, sale de la cuenta.
+7. No hay botón del copiloto ni tarjeta "Proyectos en rojo".
+
 **Pruebas unitarias (Karma/Jasmine):**
 
 - Fase 0: `semana.spec.ts` (incluidos los cambios de año), `errores.spec.ts` (una prueba
@@ -1035,7 +1082,10 @@ ni métrica con "Fecha inferida"; otra con `responsable_rol` vacío, dos nombres
 - Propuestas v2: notas de Claude (qué resaltan y cómo se clasifican), junta interna,
   faltantes y aviso de incompleta; `detalle.logica.spec.ts` (etiquetas, continuaciones,
   cita sin comillas, texto libre).
-- Total: 109 pruebas, todas pasan contra los tipos generados.
+- Estadísticas: `estadisticas.logica.spec.ts` (umbrales, porcentajes sin saltadas, colores
+  y semana en curso neutra, borde de fila, chips sin semanas vacías, tarjetas sin PRUEBA,
+  barras de 4 semanas, tooltips) y los hints `sin_acceso` / `semana` en `errores.spec.ts`.
+- Total: 118 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta
@@ -1099,8 +1149,12 @@ rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan
 
 **De producto y marca**
 
-10. **Colores del semáforo.** El verde, el ámbar y el rojo apagados del mockup están fuera
-    de la paleta de marca. ¿Se aprueban?
+10. ~~Colores del semáforo.~~ Resuelta el 3 dic para Estadísticas: los de la app
+    (`$aux-color`). Rutina y Compromisos siguen sin semáforo.
+22. **Orden de pestañas del director.** Hoy: Propuestas · Compromisos · Rutina ·
+    Estadísticas (Estadísticas al final). Las instrucciones decían "Rutina · Compromisos ·
+    Estadísticas"; cambiar el orden de Rutina y Compromisos también lo cambia para el CSA.
+    ¿Se queda así?
 
 **Del repo**
 

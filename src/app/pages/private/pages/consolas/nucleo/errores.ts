@@ -63,6 +63,13 @@ const POR_HINT: Record<string, Plantilla> = {
   },
 };
 
+/** Hints cuyo `message` ya es para la persona: se muestra tal cual (el texto de aquí es el respaldo). */
+const HINTS_CON_MENSAJE_PROPIO: Record<string, Plantilla> = {
+  propuesta: { tipo: 'propuesta', titulo: 'No se pudo', mensaje: 'La base rechazó el cambio a la propuesta.' },
+  sin_acceso: { tipo: 'permiso', titulo: 'Sin acceso', mensaje: 'Solo los directores ven las estadísticas.' },
+  semana: { tipo: 'validacion', titulo: 'Semana no válida', mensaje: 'La base no acepta esa semana.' },
+};
+
 const POR_CHECK: Record<string, Plantilla> = {
   candado_evidencia: {
     tipo: 'candado',
@@ -181,14 +188,11 @@ export function traducirError(e: unknown): ErrorConsola {
   const restriccion = PATRON_RESTRICCION.exec(mensaje)?.[1];
 
   // 1. Triggers: el hint manda, sin importar el SQLSTATE.
-  // Las funciones de propuestas (hint 'propuesta') ya traen el mensaje para la
-  // persona, en español: se muestra tal cual.
-  if (hint === 'propuesta') {
-    return armar(
-      { tipo: 'propuesta', titulo: 'No se pudo', mensaje: mensaje || 'La base rechazó el cambio a la propuesta.' },
-      codigo,
-      mensaje,
-    );
+  // Algunas funciones ya traen el mensaje para la persona, en español: se
+  // muestra tal cual (propuestas; estadísticas: sin_acceso y semana).
+  const conMensajePropio = HINTS_CON_MENSAJE_PROPIO[hint];
+  if (conMensajePropio) {
+    return armar({ ...conMensajePropio, mensaje: mensaje || conMensajePropio.mensaje }, codigo, mensaje);
   }
   const porHint = POR_HINT[hint];
   if (porHint) return armar(porHint, codigo, mensaje);

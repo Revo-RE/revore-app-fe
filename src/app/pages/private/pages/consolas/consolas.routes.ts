@@ -38,6 +38,12 @@ export const consolasRoutes: Routes = [
             loadComponent: () =>
               import('./csa/compromisos/compromisos.component').then(c => c.CompromisosComponent),
           },
+          {
+            path: 'director/estadisticas',
+            canActivate: [consolaRolGuard('director')],
+            loadComponent: () =>
+              import('./director/estadisticas/estadisticas.component').then(c => c.EstadisticasComponent),
+          },
           { path: '**', redirectTo: '' },
         ],
       },

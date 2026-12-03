@@ -1,0 +1,106 @@
+<section class="estadisticas">
+  <header class="estadisticas__cabeza">
+    <h2 class="c-titulo-seccion">Estadísticas</h2>
+    <p class="estadisticas__sub">
+      Vista del director. Salen solas de las mismas filas — nadie captura nada extra. La comparación entre CSAs vive
+      aquí, no en un tablero público.
+    </p>
+  </header>
+
+  @if (semanas().length) {
+    <div class="c-chips estadisticas__semanas" role="group" aria-label="Semana">
+      @for (s of semanas(); track s) {
+        <button type="button" class="c-chip" [attr.aria-pressed]="s === semanaElegida()" (click)="elegir(s)">
+          {{ etiquetaCorta(s) }}
+        </button>
+      }
+      @if (enCurso()) {
+        <span class="estadisticas__parcial">Semana en curso · cifras parciales</span>
+      }
+    </div>
+  }
+
+  @if (error(); as e) {
+    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="reintentar()" />
+  } @else if (cargando() && !filasSemana().length) {
+    <p class="c-vacio">Cargando estadísticas…</p>
+  } @else if (!filasSemana().length) {
+    <p class="c-vacio">No hay datos para esta semana.</p>
+  } @else {
+    <!-- Tarjetas: la empresa en la semana elegida, sin la cuenta de prueba -->
+    <div class="c-kpis">
+      <div class="c-kpi estadisticas__kpi" [attr.data-color]="colorTarjeta(tarjetas().rutina)" [title]="definiciones.rutina">
+        <span class="c-label">Rutina a tiempo · empresa</span>
+        <strong>{{ texto(tarjetas().rutina) }}</strong>
+      </div>
+      <div class="c-kpi estadisticas__kpi" [attr.data-color]="colorTarjeta(tarjetas().compromisos)" [title]="definiciones.compromisos">
+        <span class="c-label">Compromisos a tiempo</span>
+        <strong>{{ texto(tarjetas().compromisos) }}</strong>
+      </div>
+      <div class="c-kpi estadisticas__kpi" data-color="neutral">
+        <span class="c-label">Instancias saltadas</span>
+        <strong>{{ tarjetas().saltadas }}</strong>
+      </div>
+    </div>
+
+    <div class="estadisticas__marco">
+      <table class="c-tabla estadisticas__tabla">
+        <thead>
+          <tr>
+            <th>CSA</th>
+            <th [title]="definiciones.proyectos">Proyectos</th>
+            <th [title]="definiciones.rutina">Rutina de la semana</th>
+            <th [title]="definiciones.compromisos">Compromisos a tiempo</th>
+            <th [title]="definiciones.vencidos">Vencidos sin gestión (hoy)</th>
+            <th [title]="definiciones.cuatroSemanas">4 semanas</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of filasSemana(); track f.csa_nombre) {
+            <tr [attr.data-color]="colorDeFila(f)" [class.estadisticas__prueba]="f.es_prueba">
+              <td class="estadisticas__csa">
+                <a class="c-liga" [routerLink]="rutaCompromisos" [queryParams]="{ csa: f.csa_nombre }">
+                  {{ f.es_prueba ? 'PRUEBA · cuenta de prueba' : f.csa_nombre }}
+                </a>
+              </td>
+              <td>{{ f.proyectos }}</td>
+              <td [title]="tooltipRutina(f)">
+                @if (rutinaPct(f) !== null) {
+                  <span class="estadisticas__barra" [attr.data-color]="colorRutina(f)"><span [style.width.%]="rutinaPct(f)"></span></span>
+                }
+                <span class="estadisticas__cifra">
+                  @if (rutinaBase(f) > 0) {
+                    {{ f.rutina_hechas }}/{{ rutinaBase(f) }}
+                  } @else {
+                    —
+                  }
+                </span>
+                @if (notaSaltadas(f); as n) {
+                  <small class="estadisticas__nota">{{ n }}</small>
+                }
+              </td>
+              <td [title]="f.compromisos_vencen ? tooltipCompromisos(f) : definiciones.compromisos">
+                @if (compromisosPct(f) !== null) {
+                  <span class="estadisticas__barra" [attr.data-color]="colorCompromisos(f)"><span [style.width.%]="compromisosPct(f)"></span></span>
+                }
+                <span class="estadisticas__cifra">{{ texto(compromisosPct(f)) }}</span>
+              </td>
+              <td>
+                <span class="estadisticas__vencidos" [attr.data-color]="colorVencidos(f)">{{ f.vencidos_sin_gestion }}</span>
+              </td>
+              <td>
+                <div class="estadisticas__mini" role="img" [attr.aria-label]="'Rutina de las 4 semanas de ' + f.csa_nombre">
+                  @for (b of barras(f.csa_nombre); track b.semana) {
+                    <span class="estadisticas__mini-barra" [class.estadisticas__mini-barra--vacia]="b.pct === null" [attr.data-color]="b.color" [title]="b.tooltip">
+                      <span [style.height.%]="b.pct ?? 0"></span>
+                    </span>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

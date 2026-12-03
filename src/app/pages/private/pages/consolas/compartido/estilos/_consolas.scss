@@ -18,6 +18,11 @@
   --c-panel: #{map.get(t.$primary-color, 100)};
   --c-acento: #{map.get(t.$secondary-color, 500)};
   --c-fondo: #fff;
+  // Semáforo: los colores de la app (src/theme/_theme.scss, $aux-color). La app
+  // no tiene modo oscuro hoy; si llega, se redefinen aquí y nada más cambia.
+  --c-verde: #{map.get(t.$aux-color, success)};
+  --c-ambar: #{map.get(t.$aux-color, warning)};
+  --c-rojo: #{map.get(t.$aux-color, error)};
 
   font-family: "Inter", sans-serif;
   color: var(--c-marino-oscuro);

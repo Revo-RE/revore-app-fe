@@ -40,7 +40,9 @@ export type FuncionConsola =
   | 'consolas_editar_propuesta'
   | 'consolas_evidencia_de_nota'
   | 'consolas_aceptar_propuesta'
-  | 'consolas_descartar_propuesta';
+  | 'consolas_descartar_propuesta'
+  // Estadísticas del director (solo directores; la base lo revisa).
+  | 'consolas_estadisticas';
 
 type Esquema = Database['public'];
 

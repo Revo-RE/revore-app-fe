@@ -1,0 +1,109 @@
+// Colores del semáforo: los de la app (tokens --c-verde/--c-ambar/--c-rojo en
+// _consolas.scss). Neutral = acero (semana en curso o sin dato).
+[data-color='verde'] { --semaforo: var(--c-verde); }
+[data-color='ambar'] { --semaforo: var(--c-ambar); }
+[data-color='rojo'] { --semaforo: var(--c-rojo); }
+[data-color='neutral'] { --semaforo: var(--c-acero); }
+
+.estadisticas {
+  &__cabeza { margin-bottom: 14px; }
+
+  &__sub {
+    margin: 0;
+    max-width: 760px;
+    font-size: 14px;
+    color: var(--c-texto-2);
+  }
+
+  &__semanas { align-items: center; }
+
+  &__parcial {
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--c-acero);
+  }
+
+  // Tarjetas: borde izquierdo con el color del umbral.
+  &__kpi { border-left: 4px solid var(--semaforo); }
+
+  &__marco { overflow-x: auto; }
+
+  &__tabla {
+    min-width: 820px;
+
+    th,
+    td { text-align: center; vertical-align: middle; }
+    th:first-child,
+    td:first-child { text-align: left; }
+
+    // Borde izquierdo de la fila: el peor de rutina y compromisos.
+    tbody td:first-child { box-shadow: inset 4px 0 0 var(--semaforo); padding-left: 14px; }
+  }
+
+  &__csa { font-weight: 600; white-space: nowrap; }
+
+  // Cuenta de prueba: al final, apagada; nunca entra a las tarjetas.
+  &__prueba td { opacity: 0.55; }
+
+  &__barra {
+    display: inline-block;
+    width: 70px;
+    height: 6px;
+    margin-right: 8px;
+    border-radius: 3px;
+    background: var(--c-borde);
+    overflow: hidden;
+    vertical-align: middle;
+
+    span {
+      display: block;
+      height: 100%;
+      background: var(--semaforo);
+    }
+  }
+
+  &__cifra { font-variant-numeric: tabular-nums; }
+
+  &__nota {
+    margin-left: 4px;
+    font-size: 11px;
+    color: var(--c-acero);
+  }
+
+  &__vencidos {
+    display: inline-block;
+    min-width: 26px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--semaforo);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // 4 semanas: barras verticales, de la más vieja a la más nueva.
+  &__mini {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 28px;
+  }
+
+  &__mini-barra {
+    display: flex;
+    align-items: flex-end;
+    width: 9px;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--c-panel);
+
+    span {
+      display: block;
+      width: 100%;
+      border-radius: 2px;
+      background: var(--semaforo);
+    }
+
+    &--vacia { background: transparent; outline: 1px dashed var(--c-niebla); }
+  }
+}
