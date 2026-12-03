@@ -2566,10 +2566,102 @@ export type Database = {
         }
         Relationships: []
       }
+      rutina_config: {
+        Row: {
+          activo: boolean
+          baja_en: string | null
+          baja_motivo: string | null
+          baja_por: string | null
+          cadencia: string
+          catalogo_id: string
+          creado_en: string
+          creado_por: string
+          desarrollador_id: string | null
+          desde_semana: string
+          etiqueta: string | null
+          id: string
+          motivo: string | null
+          proyecto_ids: string[] | null
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          baja_en?: string | null
+          baja_motivo?: string | null
+          baja_por?: string | null
+          cadencia: string
+          catalogo_id: string
+          creado_en?: string
+          creado_por: string
+          desarrollador_id?: string | null
+          desde_semana: string
+          etiqueta?: string | null
+          id?: string
+          motivo?: string | null
+          proyecto_ids?: string[] | null
+          usuario_id: string
+        }
+        Update: {
+          activo?: boolean
+          baja_en?: string | null
+          baja_motivo?: string | null
+          baja_por?: string | null
+          cadencia?: string
+          catalogo_id?: string
+          creado_en?: string
+          creado_por?: string
+          desarrollador_id?: string | null
+          desde_semana?: string
+          etiqueta?: string | null
+          id?: string
+          motivo?: string | null
+          proyecto_ids?: string[] | null
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rutina_config_catalogo_id_fkey"
+            columns: ["catalogo_id"]
+            isOneToOne: false
+            referencedRelation: "rutina_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rutina_config_desarrollador_id_fkey"
+            columns: ["desarrollador_id"]
+            isOneToOne: false
+            referencedRelation: "Desarrolladores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rutina_config_desarrollador_id_fkey"
+            columns: ["desarrollador_id"]
+            isOneToOne: false
+            referencedRelation: "developers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rutina_config_desarrollador_id_fkey"
+            columns: ["desarrollador_id"]
+            isOneToOne: false
+            referencedRelation: "v_portafolio_funnel"
+            referencedColumns: ["desarrollador_id"]
+          },
+          {
+            foreignKeyName: "rutina_config_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "consola_usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rutina_instancias: {
         Row: {
           catalogo_id: string
           cliente_nombre: string | null
+          config_id: string | null
           contraparte_nombre: string | null
           creado_en: string
           csa_nombre: string
@@ -2583,6 +2675,7 @@ export type Database = {
           justificacion: string | null
           motivo_salto: string | null
           proyecto_id: string | null
+          proyecto_ids: string[] | null
           proyecto_nombre: string | null
           semana: string
           sin_hallazgos: boolean
@@ -2592,6 +2685,7 @@ export type Database = {
         Insert: {
           catalogo_id: string
           cliente_nombre?: string | null
+          config_id?: string | null
           contraparte_nombre?: string | null
           creado_en?: string
           csa_nombre: string
@@ -2605,6 +2699,7 @@ export type Database = {
           justificacion?: string | null
           motivo_salto?: string | null
           proyecto_id?: string | null
+          proyecto_ids?: string[] | null
           proyecto_nombre?: string | null
           semana: string
           sin_hallazgos?: boolean
@@ -2613,6 +2708,7 @@ export type Database = {
         Update: {
           catalogo_id?: string
           cliente_nombre?: string | null
+          config_id?: string | null
           contraparte_nombre?: string | null
           creado_en?: string
           csa_nombre?: string
@@ -2626,6 +2722,7 @@ export type Database = {
           justificacion?: string | null
           motivo_salto?: string | null
           proyecto_id?: string | null
+          proyecto_ids?: string[] | null
           proyecto_nombre?: string | null
           semana?: string
           sin_hallazgos?: boolean
@@ -2637,6 +2734,13 @@ export type Database = {
             columns: ["catalogo_id"]
             isOneToOne: false
             referencedRelation: "rutina_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rutina_instancias_config_id_fkey"
+            columns: ["config_id"]
+            isOneToOne: false
+            referencedRelation: "rutina_config"
             referencedColumns: ["id"]
           },
         ]
@@ -3595,6 +3699,63 @@ export type Database = {
         }
         Returns: string
       }
+      consolas_cartera_csas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          cliente_nombre: string
+          csa_nombre: string
+          desarrollador_id: string
+          proyecto_id: string
+          proyecto_nombre: string
+          usuario_id: string
+        }[]
+      }
+      consolas_config_cartera: {
+        Args: { p_usuario_id: string }
+        Returns: {
+          cliente_nombre: string
+          desarrollador_id: string
+          proyecto_id: string
+          proyecto_nombre: string
+        }[]
+      }
+      consolas_config_guardar: {
+        Args: {
+          p_catalogo_id: string
+          p_desarrollador_id: string
+          p_motivo?: string
+          p_reuniones: Json
+          p_usuario_id: string
+        }
+        Returns: Json
+      }
+      consolas_config_plan: {
+        Args: { p_semana?: string; p_usuario_id: string }
+        Returns: {
+          cadencia: string
+          cadencia_catalogo: string
+          catalogo_id: string
+          clave: string
+          cliente_nombre: string
+          config_id: string
+          configurado_en: string
+          configurado_por: string
+          desarrollador_id: string
+          desde_semana: string
+          dia_sugerido: string
+          etiqueta: string
+          motivo: string
+          nombre: string
+          orden: number
+          origen: string
+          proyecto_id: string
+          proyecto_ids: string[]
+          proyecto_nombres: string[]
+          se_genera: boolean
+          semana: string
+          unidad: string
+        }[]
+      }
       consolas_csa_de_sesion: {
         Args: Record<PropertyKey, never>
         Returns: Record<string, unknown>
@@ -3606,6 +3767,10 @@ export type Database = {
       consolas_detectar_escalamientos: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      consolas_director_de_sesion: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       consolas_editar_propuesta: {
         Args: { p_cambios: Json; p_id: string }
@@ -3644,6 +3809,7 @@ export type Database = {
           notas_del_catalogo: string
           proyecto_id: string
           proyecto_nombre: string
+          proyectos_cubiertos: string[]
           semana: string
           tiene_evidencia: boolean
           unidad: string
@@ -3678,6 +3844,24 @@ export type Database = {
           p_propuestas_nuevas: number
         }
         Returns: string
+      }
+      consolas_rutina_plan: {
+        Args: { p_semana: string }
+        Returns: {
+          cadencia: string
+          cadencia_catalogo: string
+          catalogo_id: string
+          cliente_nombre: string
+          config_id: string
+          csa_nombre: string
+          desarrollador_id: string
+          proyecto_id: string
+          proyecto_ids: string[]
+          proyecto_nombre: string
+          toca: boolean
+          unidad: string
+          usuario_id: string
+        }[]
       }
       consolas_semana_actual: {
         Args: Record<PropertyKey, never>
