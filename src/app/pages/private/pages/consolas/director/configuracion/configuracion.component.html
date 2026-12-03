@@ -38,99 +38,212 @@
     }
   </div>
 
+  @if (errorCatalogo(); as e) {
+    <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="cargarCatalogo()" />
+  }
+
   @if (errorPlan(); as e) {
     <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="recargar()" />
   } @else if (!plan()) {
     @if (csa()) {
       <p class="c-vacio">Cargando el plan…</p>
     }
-  } @else if (!tarjetas().length) {
-    <p class="c-vacio">El plan de {{ semana() }} no tiene reuniones para {{ csa()?.csaNombre }}.</p>
   } @else {
     @if (errorCartera(); as e) {
       <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="recargar()" />
     }
 
-    @for (t of tarjetas(); track t.catalogoId) {
-      <article class="c-tarjeta config__tarjeta" [attr.aria-label]="t.nombre">
-        <header class="config__tarjeta-cabeza">
-          <h3 class="config__nombre">{{ t.nombre }}</h3>
-          <span class="config__unidad">{{ etiquetaUnidad(t.unidad) }}</span>
-          <span class="config__cadencia">{{ encabezadoCadencia(t.cadenciaCatalogo, t.diaSugerido) }}</span>
-        </header>
+    <div class="config__catalogo">
+      <div class="config__catalogo-cabeza">
+        <span class="c-label">Catálogo de la rutina · {{ csa()?.csaNombre }}</span>
+        <span class="config__catalogo-nota">Se genera cada lunes 6:00 am, una fila por instancia</span>
+      </div>
 
-        @if (t.unidad === 'proyecto') {
-          @for (b of t.bloques; track b.desarrolladorId ?? b.clienteNombre) {
-            <div class="config__bloque">
-              <div class="config__bloque-cabeza">
-                <strong>{{ b.clienteNombre }}</strong>
-                <button
-                  type="button"
-                  class="c-boton c-boton--secundario c-boton--chico"
-                  [disabled]="!b.desarrolladorId"
-                  (click)="abrirAjuste(t, b)"
-                >
-                  Ajustar reuniones
-                </button>
-              </div>
-              <ul class="config__lista">
-                @for (r of b.reuniones; track $index) {
-                  <li class="config__linea" [class.config__linea--apagada]="!r.se_genera">
-                    <span class="config__etiqueta">{{ r.etiqueta ?? r.cliente_nombre }}</span>
-                    <span class="config__proyectos">
-                      @for (n of r.proyecto_nombres ?? []; track $index) {
-                        <span class="config__proyecto">{{ n }}</span>
-                      }
-                    </span>
-                    <span class="config__cadencia-linea">{{ etiquetaCadencia(r.cadencia) }}</span>
-                    <span class="config__origen" [class.config__origen--ajustado]="r.origen === 'configurado'" [attr.title]="tooltipOrigen(r)">
-                      {{ etiquetaOrigen(r) }}
-                    </span>
-                    @if (!r.se_genera) {
-                      <span class="config__motivo">{{ motivoNoSeGenera(r) }}</span>
-                    }
-                  </li>
-                }
-              </ul>
-            </div>
-          }
-        } @else {
-          <ul class="config__lista">
-            @for (f of t.lineas; track f.desarrollador_id ?? $index) {
-              <li class="config__linea config__linea--select" [class.config__linea--apagada]="!f.se_genera">
-                <span class="config__etiqueta">{{ f.cliente_nombre ?? 'Toda la cartera' }}</span>
-                <select
-                  class="c-input config__select"
-                  [attr.aria-label]="'Cadencia de ' + t.nombre + (f.cliente_nombre ? ' · ' + f.cliente_nombre : '')"
-                  [disabled]="guardandoCambio()"
-                  (change)="pedirCambio(t, f, $event)"
-                >
-                  @for (o of opcionesDeFila(f); track o.valor) {
-                    <option [value]="o.valor" [selected]="o.valor === valorCadencia(f)">{{ o.etiqueta }}</option>
+      <div class="config__marco">
+        <table class="config__tabla">
+          <thead>
+            <tr>
+              <th>Instancia</th>
+              <th>Cadencia</th>
+              <th>Unidad</th>
+              <th>Clientes</th>
+              <th><span class="config__oculto">Acciones</span></th>
+            </tr>
+          </thead>
+          @for (f of filas(); track f.catalogoId) {
+            @let abierta = abiertas().has(f.catalogoId);
+            <tbody [class.config__grupo--abierto]="abierta">
+              <tr class="config__fila" [class.config__fila--apagada]="f.porEvento || f.quitada">
+                <td>
+                  <span class="config__nombre">{{ f.nombre }}</span>
+                  @if (f.notas) {
+                    <div class="config__sub-celda">{{ f.notas }}</div>
                   }
-                </select>
-                <span class="config__origen" [class.config__origen--ajustado]="f.origen === 'configurado'" [attr.title]="tooltipOrigen(f)">
-                  {{ etiquetaOrigen(f) }}
-                </span>
-                @if (!f.se_genera) {
-                  <span class="config__motivo">{{ motivoNoSeGenera(f) }}</span>
-                }
-              </li>
-            }
-          </ul>
-        }
-      </article>
-    }
+                </td>
+                <td>{{ encabezadoCadencia(f.cadencia, f.diaSugerido) }}</td>
+                <td>{{ etiquetaUnidadTabla(f.unidad) }}</td>
+                <td>
+                  <span class="config__clientes">{{ f.clientes }}</span>
+                  @if (f.nota) {
+                    <div class="config__sub-celda">{{ f.nota }}</div>
+                  }
+                </td>
+                <td class="config__accion">
+                  <button
+                    type="button"
+                    class="c-boton c-boton--secundario c-boton--chico"
+                    [attr.aria-expanded]="abierta"
+                    (click)="alternar(f.catalogoId)"
+                  >
+                    {{ abierta ? 'Cerrar' : 'Editar' }}
+                  </button>
+                </td>
+              </tr>
 
-    @for (e of porEvento(); track e.id) {
-      <p class="config__evento">
-        <strong>{{ e.nombre }}</strong> · La crea el CSA cuando ocurre
-      </p>
+              @if (abierta) {
+                <tr class="config__detalle">
+                  <td colspan="5">
+                    @if (f.porEvento) {
+                      <p class="c-vacio">La crea el CSA cuando ocurre; no sale en el plan.</p>
+                    } @else if (!f.tarjeta) {
+                      <p class="c-vacio">El plan de {{ semana() }} no tiene filas de esta instancia para {{ csa()?.csaNombre }}.</p>
+                    } @else {
+                      @let t = f.tarjeta;
+                      @if (t.unidad === 'proyecto') {
+                        @for (b of t.bloques; track b.desarrolladorId ?? b.clienteNombre) {
+                          <div class="config__bloque">
+                            <div class="config__bloque-cabeza">
+                              <strong>{{ b.clienteNombre }}</strong>
+                              <button
+                                type="button"
+                                class="c-boton c-boton--secundario c-boton--chico"
+                                [disabled]="!b.desarrolladorId"
+                                (click)="abrirAjuste(t, b)"
+                              >
+                                Ajustar reuniones
+                              </button>
+                            </div>
+                            <ul class="config__lista">
+                              @for (r of b.reuniones; track $index) {
+                                <li class="config__linea" [class.config__linea--apagada]="!r.se_genera">
+                                  <span class="config__etiqueta">{{ r.etiqueta ?? r.cliente_nombre }}</span>
+                                  <span class="config__proyectos">
+                                    @for (n of r.proyecto_nombres ?? []; track $index) {
+                                      <span class="config__proyecto">{{ n }}</span>
+                                    }
+                                  </span>
+                                  <span class="config__cadencia-linea">{{ etiquetaCadencia(r.cadencia) }}</span>
+                                  <span
+                                    class="config__origen"
+                                    [class.config__origen--ajustado]="r.origen === 'configurado'"
+                                    [attr.title]="tooltipOrigen(r)"
+                                  >
+                                    {{ etiquetaOrigen(r) }}
+                                  </span>
+                                  @if (!r.se_genera) {
+                                    <span class="config__motivo">{{ motivoNoSeGenera(r) }}</span>
+                                  }
+                                </li>
+                              }
+                            </ul>
+                          </div>
+                        }
+                      } @else {
+                        <ul class="config__lista">
+                          @for (l of t.lineas; track l.desarrollador_id ?? $index) {
+                            <li class="config__linea config__linea--select" [class.config__linea--apagada]="!l.se_genera">
+                              <span class="config__etiqueta">{{ l.cliente_nombre ?? 'Toda la cartera' }}</span>
+                              <select
+                                class="c-input config__select"
+                                [attr.aria-label]="'Cadencia de ' + t.nombre + (l.cliente_nombre ? ' · ' + l.cliente_nombre : '')"
+                                [disabled]="guardandoCambio()"
+                                (change)="pedirCambio(t, l, $event)"
+                              >
+                                @for (o of opcionesDeFila(l); track o.valor) {
+                                  <option [value]="o.valor" [selected]="o.valor === valorCadencia(l)">{{ o.etiqueta }}</option>
+                                }
+                              </select>
+                              <span
+                                class="config__origen"
+                                [class.config__origen--ajustado]="l.origen === 'configurado'"
+                                [attr.title]="tooltipOrigen(l)"
+                              >
+                                {{ etiquetaOrigen(l) }}
+                              </span>
+                              @if (!l.se_genera) {
+                                <span class="config__motivo">{{ motivoNoSeGenera(l) }}</span>
+                              }
+                            </li>
+                          }
+                        </ul>
+                      }
+                    }
+
+                    <div class="config__pie">
+                      <span class="config__alta">{{ alta(f.catalogoId) }}</span>
+                      <div class="config__acciones">
+                        @if (f.tarjeta && !f.porEvento) {
+                          @if (f.quitada) {
+                            <button type="button" class="c-boton c-boton--secundario c-boton--chico" (click)="pedirQuitar(f, true)">
+                              Restaurar en {{ csa()?.csaNombre }}
+                            </button>
+                          } @else {
+                            <button type="button" class="c-boton c-boton--secundario c-boton--chico" (click)="pedirQuitar(f, false)">
+                              Quitar de {{ csa()?.csaNombre }}
+                            </button>
+                          }
+                        }
+                        <button type="button" class="c-boton c-boton--secundario c-boton--chico" (click)="pedirRetirar(f)">
+                          Retirar del catálogo
+                        </button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          }
+        </table>
+      </div>
+
+      <div class="config__catalogo-pie">
+        <button
+          type="button"
+          class="c-boton c-boton--secundario c-boton--chico"
+          [disabled]="!catalogo().length || !desde()"
+          (click)="agregando.set(true)"
+        >
+          + Agregar instancia
+        </button>
+        <span class="config__catalogo-nota">Agregar y retirar aplica a todos los CSAs.</span>
+      </div>
+    </div>
+
+    @if (retiradas().length) {
+      <details class="config__plegable">
+        <summary>Retiradas del catálogo ({{ retiradas().length }})</summary>
+        <ul class="config__retiradas">
+          @for (r of retiradas(); track r.catalogoId) {
+            <li>
+              <div>
+                <strong>{{ r.nombre }}</strong>
+                <span class="config__sub-celda">
+                  {{ etiquetaUnidadTabla(r.unidad) }} · {{ encabezadoCadencia(r.cadencia, null) }}
+                </span>
+                <div class="config__sub-celda">{{ r.detalle }}</div>
+              </div>
+              <button type="button" class="c-boton c-boton--secundario c-boton--chico" (click)="pedirReactivar(r)">
+                Reactivar
+              </button>
+            </li>
+          }
+        </ul>
+      </details>
     }
   }
 
   @if (csa(); as c) {
-    <details class="config__historial">
+    <details class="config__plegable">
       <summary>Historial de cambios · {{ c.csaNombre }}</summary>
       @if (errorHistorial(); as e) {
         <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="recargar()" />
@@ -138,10 +251,10 @@
         <p class="c-vacio">Sin cambios: {{ c.csaNombre }} tiene la rutina estándar.</p>
       } @else {
         <div class="config__marco">
-          <table class="c-tabla config__tabla">
+          <table class="c-tabla config__tabla-historial">
             <thead>
               <tr>
-                <th>Elemento</th>
+                <th>Instancia</th>
                 <th>Cliente</th>
                 <th>Reunión</th>
                 <th>Cadencia</th>
@@ -160,10 +273,10 @@
                   <td>
                     {{ h.quien }}
                     @if (h.motivo) {
-                      <div class="config__nota">Motivo: {{ h.motivo }}</div>
+                      <div class="config__sub-celda">Motivo: {{ h.motivo }}</div>
                     }
                     @if (h.reemplazo) {
-                      <div class="config__nota">{{ h.reemplazo }}</div>
+                      <div class="config__sub-celda">{{ h.reemplazo }}</div>
                     }
                   </td>
                 </tr>
@@ -186,6 +299,19 @@
     />
   }
 
+  @if (accion(); as a) {
+    <app-confirmar-cambio
+      [titulo]="a.titulo"
+      [mensaje]="a.mensaje"
+      [textoConfirmar]="a.textoConfirmar"
+      [motivoRequerido]="a.motivoRequerido"
+      [guardando]="guardandoAccion()"
+      [error]="errorAccion()"
+      (guardar)="confirmarAccion($event)"
+      (cancelar)="cancelarAccion()"
+    />
+  }
+
   @if (ajuste(); as a) {
     <app-ajustar-reuniones
       [usuarioId]="csa()!.id"
@@ -199,6 +325,15 @@
       (guardado)="alGuardarAjuste($event)"
       (cambio)="recargar()"
       (cerrar)="ajuste.set(null)"
+    />
+  }
+
+  @if (agregando()) {
+    <app-agregar-instancia
+      [catalogo]="catalogo()"
+      [desde]="desde() ?? ''"
+      (agregada)="alAgregar($event)"
+      (cerrar)="agregando.set(false)"
     />
   }
 

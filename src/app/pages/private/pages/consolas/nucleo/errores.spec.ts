@@ -40,13 +40,16 @@ describe('consolas · traducirError', () => {
       expect(semana.mensaje).toBe('La semana 2027-S10 todavía no empieza.');
     });
 
-    it('configuración: config y sin_acceso muestran el mensaje de la base', () => {
+    it('configuración y catálogo: config, catalogo y sin_acceso muestran el mensaje de la base', () => {
       const config = traducirError(pg('P0001', 'Un proyecto no puede estar en dos reuniones.', 'config'));
       expect(config.tipo).toBe('validacion');
       expect(config.mensaje).toBe('Un proyecto no puede estar en dos reuniones.');
       const sinAcceso = traducirError(pg('P0001', 'Solo los directores configuran la rutina.', 'sin_acceso'));
       expect(sinAcceso.tipo).toBe('permiso');
       expect(sinAcceso.mensaje).toBe('Solo los directores configuran la rutina.');
+      const catalogo = traducirError(pg('P0001', 'Ya hay una instancia activa con ese nombre.', 'catalogo'));
+      expect(catalogo.tipo).toBe('validacion');
+      expect(catalogo.mensaje).toBe('Ya hay una instancia activa con ese nombre.');
     });
 
     it('el hint manda aunque el SQLSTATE sea otro, y tolera mayúsculas y espacios', () => {

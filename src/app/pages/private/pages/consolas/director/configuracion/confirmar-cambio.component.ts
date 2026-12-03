@@ -5,6 +5,7 @@ import {
   afterNextRender,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -13,7 +14,8 @@ import { textoONulo } from '../../nucleo/formularios';
 import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.component';
 
 /**
- * Confirmación chica antes de guardar una cadencia, con "Motivo" opcional.
+ * Confirmación chica antes de guardar (cadencia, quitar o restaurar en un CSA,
+ * retirar o reactivar en el catálogo), con "Motivo" opcional u obligatorio.
  * Se queda abierta mientras guarda y si la base rechaza el cambio (muestra su
  * mensaje); la pantalla la quita cuando se guardó o se canceló.
  */
@@ -50,18 +52,18 @@ import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.co
       <h2 class="c-titulo-seccion">{{ titulo() }}</h2>
       <p class="mensaje">{{ mensaje() }}</p>
       <label class="c-campo">
-        <span>Motivo (opcional)</span>
+        <span>{{ motivoRequerido() ? 'Motivo' : 'Motivo (opcional)' }}</span>
         <textarea class="c-input" maxlength="300" [(ngModel)]="motivo" [disabled]="guardando()"></textarea>
       </label>
-      @if (error(); as e) {
+      @if (errorLocal() ?? error(); as e) {
         <app-aviso-error [error]="e" />
       }
       <div class="acciones">
         <button type="button" class="c-boton c-boton--secundario" [disabled]="guardando()" (click)="cancelar.emit()">
           Cancelar
         </button>
-        <button type="button" class="c-boton" [disabled]="guardando()" (click)="guardar.emit(motivoFinal())">
-          {{ guardando() ? 'Guardando…' : 'Guardar' }}
+        <button type="button" class="c-boton" [disabled]="guardando()" (click)="enviar()">
+          {{ guardando() ? 'Guardando…' : textoConfirmar() }}
         </button>
       </div>
     </dialog>
@@ -72,18 +74,28 @@ export class ConfirmarCambioComponent {
   readonly mensaje = input.required<string>();
   readonly guardando = input(false);
   readonly error = input<ErrorConsola | null>(null);
+  /** Quitar y retirar piden motivo; los cambios de cadencia no. */
+  readonly motivoRequerido = input(false);
+  readonly textoConfirmar = input('Guardar');
 
   readonly guardar = output<string | null>();
   readonly cancelar = output<void>();
 
   protected motivo = '';
+  protected readonly errorLocal = signal<ErrorConsola | null>(null);
   private readonly dialogo = viewChild.required<ElementRef<HTMLDialogElement>>('dialogo');
 
   constructor() {
     afterNextRender(() => this.dialogo().nativeElement.showModal());
   }
 
-  protected motivoFinal(): string | null {
-    return textoONulo(this.motivo);
+  protected enviar(): void {
+    const motivo = textoONulo(this.motivo);
+    if (this.motivoRequerido() && !motivo) {
+      this.errorLocal.set({ tipo: 'validacion', titulo: 'Falta el motivo', mensaje: 'Escribe el motivo.' });
+      return;
+    }
+    this.errorLocal.set(null);
+    this.guardar.emit(motivo);
   }
 }

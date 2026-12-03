@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseService } from '@revore/services/supabase.service';
-import type { Database } from '../nucleo/supabase.types';
+// TEMPORAL: los tipos generados más la migración del catálogo editable (ver supabase.pendiente.ts).
+import type { Database } from '../nucleo/supabase.pendiente';
 import { errorSinEfecto, traducirError } from '../nucleo/errores';
 import { exito, fallo, type Resultado } from '../nucleo/resultado';
 
@@ -35,6 +36,8 @@ export type TablaLectura =
   | 'propuestas_corridas'
   // Reglas de la rutina por CSA: solo cambian con consolas_config_guardar (directores).
   | 'rutina_config'
+  // Altas, bajas y reactivaciones del catálogo: solo cambian con consolas_catalogo_* (directores).
+  | 'rutina_catalogo_cambios'
   // Lista madre de proyectos: solo id y Nombre, para nombrar los proyectos de una reunión agrupada.
   | 'Proyectos';
 
@@ -50,7 +53,11 @@ export type FuncionConsola =
   // Configuración de la rutina (solo directores; la base lo revisa).
   | 'consolas_config_cartera'
   | 'consolas_config_plan'
-  | 'consolas_config_guardar';
+  | 'consolas_config_guardar'
+  // Catálogo de la rutina: agregar, retirar y reactivar instancias (solo directores).
+  | 'consolas_catalogo_agregar'
+  | 'consolas_catalogo_retirar'
+  | 'consolas_catalogo_reactivar';
 
 type Esquema = Database['public'];
 

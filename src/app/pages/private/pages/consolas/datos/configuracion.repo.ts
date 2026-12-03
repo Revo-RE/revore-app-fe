@@ -81,8 +81,11 @@ export type ReglaConfig = Pick<
   | 'baja_motivo'
 >;
 
-/** Un elemento del catálogo, para nombrar las tarjetas y el historial. */
-export type ElementoCatalogo = Pick<Fila<'rutina_catalogo'>, 'id' | 'nombre' | 'cadencia' | 'unidad' | 'orden' | 'activo'>;
+/** Un elemento del catálogo (activo o retirado): la tabla, el historial y las combinaciones para agregar. */
+export type ElementoCatalogo = Pick<
+  Fila<'rutina_catalogo'>,
+  'id' | 'nombre' | 'cadencia' | 'unidad' | 'orden' | 'activo' | 'dia_sugerido' | 'notas'
+>;
 
 /**
  * Una reunión de `p_reuniones`. Elementos por proyecto: una por reunión
@@ -181,6 +184,8 @@ export class ConfiguracionRepo {
   }
 
   catalogo(): Promise<Resultado<ElementoCatalogo[]>> {
-    return leer(this.cliente.lectura('rutina_catalogo').select('id, nombre, cadencia, unidad, orden, activo').order('orden'));
+    return leer(
+      this.cliente.lectura('rutina_catalogo').select('id, nombre, cadencia, unidad, orden, activo, dia_sugerido, notas').order('orden'),
+    );
   }
 }

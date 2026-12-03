@@ -101,6 +101,16 @@ la marca y la idea de la pantalla de usuarios.
 | Los nombres de esos proyectos salen de la lista madre `Proyectos` (solo `id` y `Nombre`). | `Proyectos` entra a `TablaLectura`. |
 | "Mini-sesión por disparador" no sale en el plan: la crea el CSA cuando ocurre. | Pregunta 3 resuelta. |
 
+**3 dic 2026 (catálogo editable, en tabla):**
+
+| Decisión | Efecto en el plan |
+|---|---|
+| Configuración se ve como una tabla del catálogo: Instancia (nombre y nota), Cadencia, Unidad, Clientes del CSA elegido y "Editar". "Editar" abre debajo lo que el sistema genera hoy para ese CSA (los selects y "Ajustar reuniones" de antes). | Pantalla 7b reescrita; las tarjetas se quitaron. |
+| El director agrega instancias al catálogo y las retira; aplica a todos los CSAs (PRUEBA incluido) desde el lunes siguiente. "Eliminar" es retirar con motivo (`activo = false`); se puede reactivar. Nada se borra. | Migración `20261205000000_consolas_catalogo_editable`, escrita para que Axel la revise y la aplique: bitácora `rutina_catalogo_cambios` (solo lectura) y `consolas_catalogo_agregar`, `consolas_catalogo_retirar`, `consolas_catalogo_reactivar` (solo directores, hint `catalogo`). |
+| Una instancia nueva solo acepta una combinación (unidad, cadencia) que ya exista en el catálogo, para que el generador del lunes ya sepa generarla. | Supuesto por revisar en `consolas_generar_semana()` y `consolas_config_plan()`: que recorren `rutina_catalogo` con `activo = true`. |
+| Quitar una instancia solo a un CSA usa las reglas de siempre: `consolas_config_guardar` con "no se genera" por cliente (o en cartera). "Restaurar" la regresa al estándar. Un cliente que se le agregue después la tiene con el estándar. | No necesita migración. Quitar pide motivo. |
+| Hasta que se apliquen la migración y se regeneren los tipos, `nucleo/supabase.pendiente.ts` agrega los tipos de la migración a los generados. | Al regenerar: cambiar sus dos imports a `supabase.types` y borrar el archivo. |
+
 ---
 
 ## 1. Lo que hay hoy
@@ -382,17 +392,18 @@ Construida en la fase 0 (`datos/cliente-consola.service.ts`):
      `actividades`, `responsables`.
    - `lectura(nombre: TablaLectura)` (solo select): `consola_usuarios`,
      `rutina_catalogo`, `escalamientos`, `propuestas_claude`, `propuestas_corridas`,
-     `rutina_config` y `Proyectos`. Aquí van los catálogos, el directorio y lo que la app
+     `rutina_config`, `rutina_catalogo_cambios` y `Proyectos`. Aquí van los catálogos, el directorio y lo que la app
      no escribe directo. Los proyectos de la cartera salen de la rutina del CSA
      (decisión 13); de `Proyectos` solo se leen `id` y `Nombre`, para nombrar los
      proyectos de una reunión agrupada (`proyecto_ids`). `Desarrolladores` no hace falta.
    - `funcion(nombre: FuncionConsola)`: `consolas_semana_actual`,
      `consolas_editar_propuesta`, `consolas_evidencia_de_nota`,
      `consolas_aceptar_propuesta`, `consolas_descartar_propuesta`,
-     `consolas_estadisticas`, `consolas_config_cartera`, `consolas_config_plan` y
-     `consolas_config_guardar`. Las propuestas solo cambian por sus cuatro funciones; la
-     base rechaza cualquier UPDATE directo. Las reglas de la rutina, solo por
-     `consolas_config_guardar`.
+     `consolas_estadisticas`, `consolas_config_cartera`, `consolas_config_plan`,
+     `consolas_config_guardar`, `consolas_catalogo_agregar`, `consolas_catalogo_retirar`
+     y `consolas_catalogo_reactivar`. Las propuestas solo cambian por sus cuatro
+     funciones; la base rechaza cualquier UPDATE directo. Las reglas de la rutina, solo
+     por `consolas_config_guardar`; el catálogo, solo por las tres `consolas_catalogo_*`.
 3. **Sin borrar ni upsert:** `tabla()` regresa el query builder sin `delete` ni `upsert`
    y `lectura()` uno con solo `select`. Una prueba lo revisa al compilar.
 4. **Columnas explícitas:** cada `select` nombra sus columnas, sin `*`.
@@ -815,23 +826,34 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
   - Encabezados con las definiciones de la base como tooltip.
   - PRUEBA al final, apagada, "PRUEBA · cuenta de prueba"; nunca en las tarjetas.
 
-**7b. Configuración de la rutina, solo director · construida el 3 dic**
+**7b. Configuración de la rutina, solo director · construida el 3 dic (tabla y catálogo editable el mismo día)**
 
 - **Lee:** `rpc('consolas_config_plan', { p_usuario_id, p_semana })` para las 4 semanas
   de la vista previa, `rpc('consolas_config_cartera', { p_usuario_id })`, `rutina_config`
-  del CSA (historial y precarga del diálogo), `rutina_catalogo` (nombres y elementos "por
-  disparador") y `consola_usuarios` (CSAs y nombres de quien cambió).
-- **Escribe:** solo `rpc('consolas_config_guardar', …)`: las reglas de un elemento para un
+  del CSA (historial y precarga del diálogo), `rutina_catalogo` (todo: activas y
+  retiradas), `rutina_catalogo_cambios` (quién agregó o retiró; si no se puede leer, la
+  tabla sigue) y `consola_usuarios` (CSAs y nombres de quien cambió).
+- **Escribe:** `rpc('consolas_config_guardar', …)`: las reglas de un elemento para un
   cliente (o para el CSA en los elementos de cartera). `[]` vuelve al estándar. Nunca
-  escribe `rutina_config` ni `proyecto_ids` / `config_id` de `rutina_instancias`.
+  escribe `rutina_config` ni `proyecto_ids` / `config_id` de `rutina_instancias`. El
+  catálogo, solo con `rpc('consolas_catalogo_agregar' | 'consolas_catalogo_retirar' |
+  'consolas_catalogo_reactivar', …)`.
 - **En pantalla:**
   - Título "Configuración de la rutina" y el subtítulo con la semana desde la que aplican
     los cambios.
   - Selector de CSA (activos, PRUEBA al final; `?csa=` en la URL) y chips "Vista previa
     de": la próxima semana (por omisión) y las 3 siguientes, con "S50 · 32 filas" (filas
     que se generan).
-  - Una tarjeta por elemento del catálogo, en `orden`: nombre, unidad ("Por CSA", "Por
-    cliente", "Por proyecto"), cadencia del catálogo y día sugerido.
+  - Tabla "Catálogo de la rutina · {CSA}" ("Se genera cada lunes 6:00 am, una fila por
+    instancia"): una fila por instancia activa, en `orden`.
+    - Columnas: Instancia (nombre y nota), Cadencia (con el día sugerido), Unidad
+      (Portafolio, Cliente, Proyecto), Clientes ("Toda la cartera" en portafolio; los
+      clientes del CSA en las demás; "—" en las por evento) y "Editar".
+    - Bajo los clientes, una línea chica: "Ajustada en N clientes", "1 de 3 no se generan
+      en S51", "Quitada de {CSA}" o "La crea el CSA cuando ocurre". Las quitadas y las
+      por evento, en gris.
+    - "Editar" abre debajo de la fila lo que el sistema genera para ese CSA esa semana;
+      "Cerrar" lo pliega. Se pueden abrir varias.
     - Por CSA y por cliente: una línea con el select de cadencia y el chip de origen.
       "Estándar" guarda `[]`; lo demás `[{ cadencia }]`. Antes de guardar, una
       confirmación con "Motivo" opcional (máx. 300).
@@ -841,7 +863,16 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
     - Filas que esa semana no se generan: apagadas, con el motivo ("No se genera", "Cada
       2 semanas: no toca en S51", "Mensual: solo la primera semana del mes", "Según
       contrato (…): no se genera").
-    - Al final, los elementos "por disparador", apagados: "La crea el CSA cuando ocurre".
+    - Al pie del detalle: quién la agregó o reactivó (si está en la bitácora), "Quitar de
+      {CSA}" / "Restaurar en {CSA}" y "Retirar del catálogo".
+  - "Quitar de {CSA}" (motivo obligatorio): una regla "no se genera" por cliente (o una
+    en cartera) con `consolas_config_guardar`. Si una falla, el diálogo se queda con las
+    que faltan ("Se guardaron N; faltan M."). "Restaurar" guarda `[]` en los mismos.
+  - "+ Agregar instancia" (pie de la tabla; "Agregar y retirar aplica a todos los CSAs"):
+    nombre (3–80, sin repetir una activa), nota, unidad, cadencia (solo combinaciones que
+    ya existen), día sugerido, "Requiere evidencia" y motivo opcional.
+  - "Retirar del catálogo" (motivo obligatorio) y "Retiradas del catálogo (n)", plegable,
+    con quién, cuándo, desde qué semana y por qué, y "Reactivar".
   - Diálogo "Ajustar reuniones" (elemento · cliente · CSA), precargado con las reglas
     vigentes de `rutina_config`: "Una reunión por proyecto (estándar)", "Una sola reunión
     para todo el cliente" (incluye proyectos futuros) o "Personalizada" (armador de
@@ -903,6 +934,7 @@ reglas del LEEME de seguridad: RLS y políticas en la misma migración, vistas c
 | `consola_importar_plantilla(...)` (opcional) | Importar el Excel en una sola transacción | Fase 4 |
 | Políticas de Storage del bucket `evidencias` | Evidencia por archivo | Después de v1 |
 | `consola_alta_usuario(...)` con `security definer`, solo director | Altas desde la app | Después de v1 |
+| `20261205000000_consolas_catalogo_editable` (escrita el 3 dic, por revisar y aplicar) | Agregar, retirar y reactivar instancias del catálogo, con bitácora | Antes de probar el catálogo editable |
 
 ---
 
@@ -1137,6 +1169,34 @@ Enrique y Gina.
    S52 sí. Regresarla a "Estándar".
 7. Pestaña Rutina (semana en curso): nada cambió.
 
+**Pasos de prueba del catálogo editable (3 dic)** (Axel = director; Valentina = CSA
+`PRUEBA`). Antes: Axel revisa la migración `20261205000000_consolas_catalogo_editable`
+contra `consolas_generar_semana()` y `consolas_config_plan()` (supuesto: recorren el
+catálogo con `activo = true`) y la aplica. Agregar o retirar aplica a **todos** los CSAs:
+la instancia de prueba se agrega con nombre "[PRUEBA] …" y se retira el mismo día, antes
+del lunes 6:00, para que el generador nunca la vea activa. Se queda en "Retiradas" (nada
+se borra). Quitar y restaurar se prueban solo en el CSA PRUEBA.
+
+1. Enrique, S50: una fila por instancia en el orden del catálogo, con Cadencia, Unidad y
+   Clientes; la pre-junta dice "Ajustada en …"; la mini-sesión en gris con "—".
+2. "Editar" en Pre-junta muestra los bloques por cliente con "Ajustar reuniones";
+   "Cerrar" lo pliega. Dos abiertas a la vez funcionan.
+3. CSA PRUEBA · Cierre de mes · "Quitar de PRUEBA": sin motivo dice "Escribe el motivo.";
+   con motivo, la fila queda en gris "Quitada de PRUEBA" y el historial muestra la regla.
+   "Restaurar en PRUEBA" la regresa al estándar.
+4. "+ Agregar instancia": "[PRUEBA] Revisión del catálogo", Portafolio, Semanal, motivo
+   "Prueba del catálogo editable". Aviso "Agregada al catálogo. Se genera desde
+   2026-S50."; la fila sale al final. Con PRUEBA elegido, S50 la muestra en "Toda la
+   cartera" (confirma el supuesto en el plan). "Editar" dice "Agregada por … · desde
+   2026-S50 · …". Agregar otra con el mismo nombre: "Ya hay una instancia activa con ese
+   nombre."
+5. "Retirar del catálogo" en la de prueba (motivo obligatorio): sale de la tabla y aparece
+   en "Retiradas del catálogo (1)" con quién, cuándo y por qué. "Reactivar" la regresa;
+   **retirarla otra vez antes de terminar**.
+6. Valentina: no ve la pestaña; las tres funciones desde su sesión responden "Solo los
+   directores editan el catálogo de la rutina.".
+7. Pestaña Rutina (semana en curso): nada cambió.
+
 **Pruebas unitarias (Karma/Jasmine):**
 
 - Fase 0: `semana.spec.ts` (incluidos los cambios de año), `errores.spec.ts` (una prueba
@@ -1172,7 +1232,12 @@ Enrique y Gina.
   nunca el nombre de la reunión como proyecto); reuniones agrupadas en
   `rutina.logica.spec.ts` y `compromisos.logica.spec.ts`; el hint `config` en
   `errores.spec.ts`.
-- Total: 154 pruebas, todas pasan contra los tipos generados.
+- Catálogo editable: `configuracion.logica.spec.ts` (filas de la tabla en `orden` con sus
+  clientes y notas, filas del plan si el catálogo no cargó, retiradas fuera de la tabla,
+  quitada, a quién se le guarda "no se genera", combinaciones de unidad y cadencia,
+  validación del alta, retiradas y bitácora); el hint `catalogo` en `errores.spec.ts`.
+- Total: 163 pruebas, todas pasan (con los tipos de `supabase.pendiente.ts` hasta que se
+  regeneren).
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta
@@ -1205,6 +1270,11 @@ Enrique y Gina.
 
 Resueltas el 26 nov: tipos generados (hecho), cuenta del CSA `PRUEBA` (la de Axel), su
 rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan).
+
+**Pendiente del catálogo editable (3 dic):** Axel revisa y aplica
+`20261205000000_consolas_catalogo_editable`; después se regeneran los tipos, los imports
+de `datos/cliente-consola.service.ts` y `datos/catalogo.repo.ts` vuelven a
+`nucleo/supabase.types` y se borra `nucleo/supabase.pendiente.ts`.
 
 ### Preguntas
 

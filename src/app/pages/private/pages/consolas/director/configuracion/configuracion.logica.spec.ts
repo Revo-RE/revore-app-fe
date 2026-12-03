@@ -1,34 +1,59 @@
-import type { FilaPlan, ReglaConfig } from '../../datos/configuracion.repo';
+import type { ElementoCatalogo, FilaPlan, ReglaConfig } from '../../datos/configuracion.repo';
 import { leerResultadoGuardar } from '../../datos/configuracion.repo';
 import type { FilaDirectorio } from '../../datos/usuarios.repo';
 import {
   ESTANDAR,
+  altaDe,
+  armarFilasCatalogo,
   armarTarjetas,
   borradorDesdeReglas,
+  cadenciaPorOmision,
   cadenciasDeCliente,
   cadenciasDeReunion,
+  cadenciasDeUnidad,
+  combinaciones,
   csaElegido,
   csasConfigurables,
-  elementosPorEvento,
+  destinosDeQuitar,
   encabezadoCadencia,
+  estaQuitada,
   etiquetaChip,
   etiquetaOrigen,
+  etiquetaUnidadTabla,
   lineaHistorial,
   motivoNoSeGenera,
   nombreAutomatico,
   opcionesCadencia,
   opcionesDeFila,
   otrosElementosPorProyecto,
+  retiradas,
   reunionesDeCadencia,
   reunionesDesdeBorrador,
+  reunionesParaQuitar,
   semanasDeVistaPrevia,
   siguenConSuReunion,
+  unidadesDe,
   usadosFueraDe,
   validarBorrador,
+  validarInstancia,
   valorCadencia,
   type BorradorReuniones,
   type ContextoHistorial,
 } from './configuracion.logica';
+
+function elemento(parcial: Partial<ElementoCatalogo>): ElementoCatalogo {
+  return {
+    id: 'cat-x',
+    nombre: 'Elemento',
+    cadencia: 'semanal',
+    unidad: 'proyecto',
+    orden: 1,
+    activo: true,
+    dia_sugerido: null,
+    notas: null,
+    ...parcial,
+  };
+}
 
 function fila(parcial: Partial<FilaPlan>): FilaPlan {
   return {
@@ -196,13 +221,206 @@ describe('consolas · configuración (lógica)', () => {
       expect(otrosElementosPorProyecto(tarjetas, 'cat-pre')).toEqual([{ catalogoId: 'cat-wrap', nombre: 'Wrap' }]);
     });
 
-    it('los "por disparador" van aparte (no salen en el plan)', () => {
-      const catalogo = [
-        { id: 'a', nombre: 'Mini-sesión por disparador', cadencia: 'por_evento', unidad: 'proyecto', orden: 90, activo: true },
-        { id: 'b', nombre: 'Pre-junta', cadencia: 'semanal', unidad: 'proyecto', orden: 10, activo: true },
-        { id: 'c', nombre: 'Vieja', cadencia: 'por_evento', unidad: 'proyecto', orden: 91, activo: false },
+  });
+
+  describe('tabla del catálogo', () => {
+    const plan = [
+      // Apertura: quitada a este CSA (regla "no se genera" en cartera).
+      fila({
+        catalogo_id: 'cat-ap',
+        nombre: 'Apertura semanal',
+        orden: 1,
+        unidad: 'portafolio',
+        desarrollador_id: null,
+        cliente_nombre: null,
+        etiqueta: null,
+        origen: 'configurado',
+        cadencia: 'no_se_genera',
+        se_genera: false,
+      }),
+      // Delivery: un cliente ajustado que no toca esa semana.
+      fila({ catalogo_id: 'cat-dc', nombre: 'Delivery C-level', orden: 5, unidad: 'cliente', desarrollador_id: 'dev-in', cliente_nombre: 'Inverti' }),
+      fila({
+        catalogo_id: 'cat-dc',
+        nombre: 'Delivery C-level',
+        orden: 5,
+        unidad: 'cliente',
+        desarrollador_id: 'dev-al',
+        cliente_nombre: 'Altiva',
+        origen: 'configurado',
+        cadencia: 'quincenal',
+        se_genera: false,
+      }),
+      // Pre-junta: dos clientes, estándar.
+      fila({}),
+      fila({ desarrollador_id: 'dev-nh', cliente_nombre: 'Nova Habita', etiqueta: 'Nova Habita' }),
+    ];
+    const catalogo = [
+      elemento({ id: 'cat-pre', nombre: 'Pre-junta', orden: 10, notas: 'Con el gerente de ventas' }),
+      elemento({ id: 'cat-ap', nombre: 'Apertura semanal', unidad: 'portafolio', orden: 1, dia_sugerido: 'lun' }),
+      elemento({ id: 'cat-dc', nombre: 'Delivery C-level', unidad: 'cliente', orden: 5 }),
+      elemento({ id: 'cat-cm', nombre: 'Cierre de mes', unidad: 'portafolio', cadencia: 'mensual', orden: 80 }),
+      elemento({ id: 'cat-mini', nombre: 'Mini-sesión', cadencia: 'por_evento', orden: 90 }),
+      elemento({ id: 'cat-vieja', nombre: 'Vieja', orden: 3, activo: false }),
+    ];
+
+    it('una fila por instancia activa, en `orden`, con sus clientes', () => {
+      const filas = armarFilasCatalogo(catalogo, armarTarjetas(plan), '2026-S50', 'Enrique');
+      expect(filas.map(f => f.nombre)).toEqual(['Apertura semanal', 'Delivery C-level', 'Pre-junta', 'Cierre de mes', 'Mini-sesión']);
+      const [ap, dc, pre, cm, mini] = filas;
+
+      expect(ap.clientes).toBe('Toda la cartera');
+      expect(ap.quitada).toBeTrue();
+      expect(ap.nota).toBe('Quitada de Enrique');
+      expect(ap.diaSugerido).toBe('lun');
+
+      expect(dc.clientes).toBe('Altiva, Inverti');
+      expect(dc.quitada).toBeFalse();
+      expect(dc.nota).toBe('Ajustada en 1 cliente · 1 de 2 no se generan en S50');
+
+      expect(pre.clientes).toBe('Gran Ciudad, Nova Habita');
+      expect(pre.notas).toBe('Con el gerente de ventas');
+      expect(pre.nota).toBeNull();
+      expect(pre.tarjeta?.bloques.length).toBe(2);
+
+      expect(cm.tarjeta).toBeNull();
+      expect(cm.clientes).toBe('Sin filas para Enrique');
+
+      expect(mini.porEvento).toBeTrue();
+      expect(mini.clientes).toBe('—');
+      expect(mini.nota).toBe('La crea el CSA cuando ocurre');
+    });
+
+    it('sin catálogo cargado, salen las instancias del plan', () => {
+      const filas = armarFilasCatalogo([], armarTarjetas(plan), '2026-S50', 'Enrique');
+      expect(filas.map(f => f.nombre)).toEqual(['Apertura semanal', 'Delivery C-level', 'Pre-junta']);
+      expect(filas[2].notas).toBeNull();
+    });
+
+    it('una retirada no sale en la tabla aunque el plan la traiga', () => {
+      const conVieja = [...plan, fila({ catalogo_id: 'cat-vieja', nombre: 'Vieja', orden: 3 })];
+      const filas = armarFilasCatalogo(catalogo, armarTarjetas(conVieja), '2026-S50', 'Enrique');
+      expect(filas.map(f => f.catalogoId)).not.toContain('cat-vieja');
+    });
+
+    it('quitada solo si todas sus filas tienen "no se genera" configurado', () => {
+      const [ap, dc, pre] = armarTarjetas(plan);
+      expect(estaQuitada(ap)).toBeTrue();
+      expect(estaQuitada(dc)).toBeFalse();
+      expect(estaQuitada(pre)).toBeFalse();
+      const todo = armarTarjetas(plan.slice(1, 3).map(f => ({ ...f, origen: 'configurado', cadencia: 'no_se_genera' })));
+      expect(estaQuitada(todo[0])).toBeTrue();
+    });
+
+    it('quitar de un CSA: una regla "no se genera" por cliente, o una en cartera', () => {
+      const [ap, dc, pre] = armarTarjetas(plan);
+      expect(destinosDeQuitar(ap)).toEqual([null]);
+      expect(destinosDeQuitar(dc)).toEqual(['dev-al', 'dev-in']);
+      expect(destinosDeQuitar(pre)).toEqual(['dev-gc', 'dev-nh']);
+      expect(reunionesParaQuitar('proyecto')).toEqual([{ proyecto_ids: null, cadencia: 'no_se_genera' }]);
+      expect(reunionesParaQuitar('cliente')).toEqual([{ cadencia: 'no_se_genera' }]);
+      expect(reunionesParaQuitar('portafolio')).toEqual([{ cadencia: 'no_se_genera' }]);
+    });
+
+    it('unidad en la tabla', () => {
+      expect(etiquetaUnidadTabla('portafolio')).toBe('Portafolio');
+      expect(etiquetaUnidadTabla('cliente')).toBe('Cliente');
+      expect(etiquetaUnidadTabla('proyecto')).toBe('Proyecto');
+      expect(etiquetaUnidadTabla('otra')).toBe('otra');
+    });
+  });
+
+  describe('agregar al catálogo', () => {
+    const combos = combinaciones([
+      { unidad: 'proyecto', cadencia: 'semanal' },
+      { unidad: 'portafolio', cadencia: 'mensual' },
+      { unidad: 'proyecto', cadencia: 'por_evento' },
+      { unidad: 'proyecto', cadencia: 'semanal' },
+      { unidad: 'portafolio', cadencia: 'semanal' },
+      { unidad: 'cliente', cadencia: 'quincenal' },
+    ]);
+
+    it('solo las combinaciones de unidad y cadencia que ya existen', () => {
+      expect(combos).toEqual([
+        { unidad: 'portafolio', cadencia: 'mensual' },
+        { unidad: 'portafolio', cadencia: 'semanal' },
+        { unidad: 'cliente', cadencia: 'quincenal' },
+        { unidad: 'proyecto', cadencia: 'por_evento' },
+        { unidad: 'proyecto', cadencia: 'semanal' },
+      ]);
+      expect(unidadesDe(combos).map(u => u.etiqueta)).toEqual(['Portafolio', 'Cliente', 'Proyecto']);
+      expect(cadenciasDeUnidad(combos, 'proyecto')).toEqual([
+        { valor: 'por_evento', etiqueta: 'Por evento (la crea el CSA cuando ocurre)' },
+        { valor: 'semanal', etiqueta: 'Semanal' },
+      ]);
+      expect(cadenciaPorOmision(combos, 'portafolio')).toBe('semanal');
+      expect(cadenciaPorOmision(combos, 'cliente')).toBe('quincenal');
+      expect(cadenciaPorOmision(combos, 'otra')).toBe('');
+    });
+
+    it('valida nombre, combinación y largos', () => {
+      const nombres = [
+        { nombre: 'Pre-junta', activo: true },
+        { nombre: 'Vieja', activo: false },
       ];
-      expect(elementosPorEvento(catalogo).map(c => c.nombre)).toEqual(['Mini-sesión por disparador']);
+      const base = { nombre: 'Revisión de pricing', unidad: 'proyecto', cadencia: 'semanal', diaSugerido: '', notas: '' };
+      expect(validarInstancia(base, combos, nombres)).toBeNull();
+      expect(validarInstancia({ ...base, nombre: ' ab ' }, combos, nombres)).toBe('El nombre debe tener entre 3 y 80 caracteres.');
+      expect(validarInstancia({ ...base, nombre: ' pre-JUNTA ' }, combos, nombres)).toBe('Ya hay una instancia activa con ese nombre.');
+      expect(validarInstancia({ ...base, nombre: 'Vieja' }, combos, nombres)).toBeNull();
+      expect(validarInstancia({ ...base, unidad: 'cliente' }, combos, nombres)).toBe('Elige la unidad y la cadencia.');
+      expect(validarInstancia({ ...base, diaSugerido: 'x'.repeat(31) }, combos, nombres)).toBe(
+        'El día sugerido admite hasta 30 caracteres.',
+      );
+      expect(validarInstancia({ ...base, notas: 'x'.repeat(301) }, combos, nombres)).toBe('La nota admite hasta 300 caracteres.');
+    });
+  });
+
+  describe('retiradas y bitácora del catálogo', () => {
+    const personas = new Map([['u-pancho', 'Pancho']]);
+    const cambios = [
+      {
+        catalogo_id: 'a',
+        accion: 'baja',
+        motivo: 'Ya no aplica',
+        hecho_por: 'u-pancho',
+        hecho_en: '2026-12-03T19:30:00Z',
+        desde_semana: '2026-S50',
+      },
+      { catalogo_id: 'a', accion: 'baja', motivo: 'Vieja', hecho_por: 'u-pancho', hecho_en: '2026-11-01T19:30:00Z', desde_semana: '2026-S45' },
+      { catalogo_id: 'c', accion: 'alta', motivo: null, hecho_por: 'u-x', hecho_en: '2026-12-01T18:00:00Z', desde_semana: '2026-S50' },
+      {
+        catalogo_id: 'c',
+        accion: 'reactivacion',
+        motivo: 'Vuelve',
+        hecho_por: 'u-pancho',
+        hecho_en: '2026-12-03T18:00:00Z',
+        desde_semana: '2026-S50',
+      },
+    ];
+
+    it('lista las retiradas por nombre, con la última baja', () => {
+      const catalogo = [
+        elemento({ id: 'a', nombre: 'Zeta', activo: false }),
+        elemento({ id: 'b', nombre: 'Alfa', activo: false }),
+        elemento({ id: 'c', nombre: 'Activa' }),
+      ];
+      expect(retiradas(catalogo, cambios, personas)).toEqual([
+        { catalogoId: 'b', nombre: 'Alfa', unidad: 'proyecto', cadencia: 'semanal', detalle: 'Retirada antes de la bitácora del catálogo' },
+        {
+          catalogoId: 'a',
+          nombre: 'Zeta',
+          unidad: 'proyecto',
+          cadencia: 'semanal',
+          detalle: 'Retirada por Pancho · 3 dic 2026, 13:30 · desde 2026-S50 · Ya no aplica',
+        },
+      ]);
+    });
+
+    it('dice cuándo se agregó o reactivó (lo más reciente)', () => {
+      expect(altaDe('c', cambios, personas)).toBe('Reactivada por Pancho · 3 dic 2026, 12:00 · desde 2026-S50 · Vuelve');
+      expect(altaDe('c', cambios.slice(0, 3), personas)).toBe('Agregada por u-x · 1 dic 2026, 12:00 · desde 2026-S50');
+      expect(altaDe('b', cambios, personas)).toBeNull();
     });
   });
 
