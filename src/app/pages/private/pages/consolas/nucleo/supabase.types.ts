@@ -2042,12 +2042,13 @@ export type Database = {
           actividad_id: string | null
           cita: string | null
           cliente_nombre: string | null
+          contexto: string | null
           creado_en: string
           csa_nombre: string
           detalle: string | null
-          documento_id: string
+          documento_id: string | null
           documento_titulo: string | null
-          documento_url: string
+          documento_url: string | null
           editado_en: string | null
           editado_por: string | null
           estado: string
@@ -2057,6 +2058,7 @@ export type Database = {
           instancia_id: string | null
           metrica_exito: string | null
           motivo_descarte: string | null
+          origen: string
           original: Json | null
           proyecto_id: string | null
           responsable_nombre: string | null
@@ -2069,18 +2071,20 @@ export type Database = {
           titulo: string | null
           usuario_id: string
           vence: string | null
+          vinculo: boolean
         }
         ComputedFields: never
         Insert: {
           actividad_id?: string | null
           cita?: string | null
           cliente_nombre?: string | null
+          contexto?: string | null
           creado_en?: string
           csa_nombre: string
           detalle?: string | null
-          documento_id: string
+          documento_id?: string | null
           documento_titulo?: string | null
-          documento_url: string
+          documento_url?: string | null
           editado_en?: string | null
           editado_por?: string | null
           estado?: string
@@ -2090,6 +2094,7 @@ export type Database = {
           instancia_id?: string | null
           metrica_exito?: string | null
           motivo_descarte?: string | null
+          origen?: string
           original?: Json | null
           proyecto_id?: string | null
           responsable_nombre?: string | null
@@ -2102,17 +2107,19 @@ export type Database = {
           titulo?: string | null
           usuario_id: string
           vence?: string | null
+          vinculo?: boolean
         }
         Update: {
           actividad_id?: string | null
           cita?: string | null
           cliente_nombre?: string | null
+          contexto?: string | null
           creado_en?: string
           csa_nombre?: string
           detalle?: string | null
-          documento_id?: string
+          documento_id?: string | null
           documento_titulo?: string | null
-          documento_url?: string
+          documento_url?: string | null
           editado_en?: string | null
           editado_por?: string | null
           estado?: string
@@ -2122,6 +2129,7 @@ export type Database = {
           instancia_id?: string | null
           metrica_exito?: string | null
           motivo_descarte?: string | null
+          origen?: string
           original?: Json | null
           proyecto_id?: string | null
           responsable_nombre?: string | null
@@ -2134,6 +2142,7 @@ export type Database = {
           titulo?: string | null
           usuario_id?: string
           vence?: string | null
+          vinculo?: boolean
         }
         Relationships: [
           {
@@ -3891,12 +3900,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           cliente_nombre: string
+          espera_nota: boolean
           estado: string
           id: string
           nota: string
           origen: string
           proyecto_nombre: string
           responsable_rol: string
+          reunion_fecha: string
           titulo: string
           vence: string
         }[]
@@ -3908,6 +3919,10 @@ export type Database = {
         }[]
       }
       consolas_mcp_proponer: { Args: { p_propuestas: Json }; Returns: Json }
+      consolas_mcp_proponer_sin_nota: {
+        Args: { p_propuestas: Json }
+        Returns: Json
+      }
       consolas_mcp_registrar_corrida: {
         Args: {
           p_documentos?: string[]
@@ -3916,6 +3931,16 @@ export type Database = {
           p_propuestas_nuevas: number
         }
         Returns: string
+      }
+      consolas_mcp_vincular_nota: {
+        Args: {
+          p_documento_id: string
+          p_documento_titulo?: string
+          p_documento_url: string
+          p_propuesta_ids: string[]
+          p_reunion_fecha?: string
+        }
+        Returns: Json
       }
       consolas_rutina_plan: {
         Args: { p_semana: string }
