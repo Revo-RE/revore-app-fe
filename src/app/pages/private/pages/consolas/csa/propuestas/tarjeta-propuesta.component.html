@@ -1,6 +1,10 @@
 <article class="tarjeta">
   <header class="tarjeta__cabeza">
     <span class="c-label">Compromiso propuesto</span>
+    <!-- Dictado en vivo y ya con su nota: el grupo de la nota dice de dónde viene -->
+    @if (acordadoEnVivo()) {
+      <span class="c-pill" [attr.title]="propuesta().contexto || null">Acordado en vivo</span>
+    }
     @if (propuesta().editado_en) {
       <span class="c-pill c-pill--en-curso">Editada</span>
       <button type="button" class="tarjeta__enlace" (click)="verOriginal.set(!verOriginal())">
@@ -154,10 +158,10 @@
       <textarea class="c-input tarjeta__detalle" maxlength="2000" [(ngModel)]="form.detalle"></textarea>
     } @else if (form.detalle) {
       <app-detalle-actividad [texto]="form.detalle" />
-    } @else if (!propuesta().cita) {
+    } @else if (!cita()) {
       <p class="c-vacio">Sin detalle.</p>
     }
-    @if (propuesta().cita; as cita) {
+    @if (cita(); as cita) {
       <app-detalle-actividad [cita]="cita" [urlNota]="propuesta().documento_url" />
     }
   </div>

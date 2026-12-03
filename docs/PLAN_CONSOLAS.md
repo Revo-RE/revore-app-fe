@@ -112,6 +112,14 @@ la marca y la idea de la pantalla de usuarios.
 | Mientras una instancia está quitada a un CSA, sus selects y "Ajustar reuniones" se apagan; sus reglas por cliente se quedan y vuelven a aplicar al devolverla. En cartera, "No se genera" y "Quitar de este CSA" son la misma regla y muestran el mismo aviso. | Aviso "Quitada a {CSA} desde … · motivo · quién" con "Volver a agregar". |
 | El historial de la rutina nunca se filtra por `rutina_catalogo.activo`: Rutina, Compromisos y Estadísticas siguen mostrando las filas pasadas de una retirada. Solo el catálogo de Configuración y "Aplicar también a" usan `activo`. | Revisado: ninguna de esas pantallas filtra por `activo`. "Aplicar también a" ahora solo lista activas. |
 
+**3 dic 2026 (compromisos acordados en vivo):**
+
+| Decisión | Efecto en el plan |
+|---|---|
+| Axel aplicó `20261204020000_consolas_propuestas_sin_nota` y `20261204030000_consolas_vincular_nota`. Claude registra compromisos que el CSA le dicta en una junta (`origen = 'conversacion'`, con `contexto`) antes de que exista la nota de Gemini, y les vincula la nota al terminar. Siguen siendo propuestas: se completan, aceptan o descartan igual, con las mismas funciones. | Tipos regenerados; ni funciones ni migraciones nuevas en la app. |
+| En lo acordado en vivo, `documento_id`, `documento_url` y `documento_titulo` son null hasta que se vincula la nota. Al vincularla, la base llena esos campos y crea la propuesta de evidencia (`vinculo = true`). | Propuestas agrupa por `documento_id` y, sin nota, por `contexto` + `reunion_fecha`. Toda liga a la nota es a prueba de null. |
+| Al aceptar, la base escribe en el detalle "Fuente: acordado en conversación · {contexto}" y, si hay nota, "Nota de la reunión: …". | El detalle (Propuestas y Compromisos) lee "Hora", "Fuente" y "Nota de la reunión" como etiquetas y muestra las ligas como ligas. |
+
 ---
 
 ## 1. Lo que hay hoy
@@ -684,6 +692,23 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
     compromisos sueltos.
   - Compromisos: el detalle de la actividad se muestra igual, con "Cita de la nota" como
     cita.
+- **Acordado en vivo (3 dic, migraciones `20261204020000_consolas_propuestas_sin_nota` y
+  `20261204030000_consolas_vincular_nota`):**
+  - Sin nota todavía: un grupo por `contexto` + `reunion_fecha` con el encabezado
+    "Acordado en conversación", el chip neutro "Sin nota de reunión" y debajo "{contexto} ·
+    {fecha}". No lleva "Abrir nota", ni cita, ni fila de evidencia.
+  - Con la nota vinculada: sus propuestas pasan al grupo de esa nota, como cualquier otra
+    (título, "Abrir nota" y la evidencia que creó el vínculo). Cada tarjeta dictada en vivo
+    lleva el chip "Acordado en vivo" con el `contexto` como tooltip.
+  - Notas y conversaciones van juntas por fecha, la más reciente primero.
+  - Todo lo demás igual: "Falta", Notas de Claude, "Guardar cambios", "Aceptar"
+    (responsable, fecha y métrica), "Descartar" con motivo, "Aceptar todo".
+  - Resueltas: la columna Nota dice "Acordado en conversación" (con el contexto en el
+    tooltip) cuando no hay liga.
+  - Detalle (aquí y en Compromisos): "Hora", "Fuente" y "Nota de la reunión" se leen como
+    etiquetas; cualquier liga http/https del detalle se abre en pestaña nueva. Una línea
+    con una etiqueta desconocida ("Lugar: …") ya no se pega al campo anterior: se muestra
+    como texto.
 
 **2. Compromisos y actividades (mockup 03) · fase 2, construida**
 
@@ -1205,6 +1230,26 @@ si sigue activa el lunes a las 6:00, se genera para todos los CSA. Se queda en
    responden "Solo los directores configuran la rutina.".
 6. Rutina, Compromisos y Estadísticas: las filas pasadas siguen igual.
 
+**Pasos de prueba de lo acordado en vivo (3 dic)** (cuenta de Valentina, CSA `PRUEBA`; en
+claude.ai con el conector Revore_supabase). Los títulos de prueba empiezan con "[PRUEBA]".
+
+1. **Dictar.** A Claude: "Registra que tengo que enviar un correo a Axel mañana a las 10,
+   la métrica es correo enviado". En Propuestas aparece un grupo "Acordado en
+   conversación" con el chip "Sin nota de reunión" y debajo "{contexto} · {fecha}". No
+   tiene "Abrir nota", ni cita, ni fila de evidencia. La tarjeta funciona igual (Falta,
+   Guardar cambios, Aceptar, Descartar).
+2. **Vincular.** A Claude: "vincula la nota de esta junta", con un Google Doc de prueba de
+   hoy. Al recargar, la tarjeta está en el grupo de esa nota, con "Abrir nota", la
+   evidencia que creó el vínculo y el chip "Acordado en vivo" (el contexto sale al pasar
+   el mouse). El grupo "Acordado en conversación" ya no está.
+3. **Aceptar.** Completar lo que falte y aceptar. En Compromisos, el detalle del
+   compromiso muestra "Hora: 10:00", "Fuente: acordado en conversación · …" y "Nota de la
+   reunión" con la liga, que abre la nota en pestaña nueva. En Propuestas → "Ver
+   resueltas", la columna Nota liga a la nota.
+4. **Notas de Gemini:** los grupos de siempre se ven y funcionan igual (título, fecha,
+   "Abrir nota", evidencia, "Aceptar todo"), ordenados por fecha junto con los de
+   conversación.
+
 **Pruebas unitarias (Karma/Jasmine):**
 
 - Fase 0: `semana.spec.ts` (incluidos los cambios de año), `errores.spec.ts` (una prueba
@@ -1246,7 +1291,12 @@ si sigue activa el lunes a las 6:00, se genera para todos los CSA. Se queda en
   posición, validación del alta, rutina del CSA con clientes y notas, quitada por
   `quitada_del_csa` o por la regla de cartera, aviso de quitada, "Aplicar también a" solo
   con activas); el hint `catalogo` en `errores.spec.ts`.
-- Total: 164 pruebas, todas pasan contra los tipos generados.
+- Acordado en vivo: `propuestas.logica.spec.ts` (sin nota agrupa por contexto y fecha;
+  con la nota vinculada se junta con su grupo y su evidencia; notas y conversaciones por
+  fecha; la clave del grupo); `detalle.logica.spec.ts` ("Hora", "Fuente" y "Nota de la
+  reunión", etiqueta desconocida que no se pega, ligas en el texto con puntuación y
+  paréntesis, solo http/https).
+- Total: 173 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta

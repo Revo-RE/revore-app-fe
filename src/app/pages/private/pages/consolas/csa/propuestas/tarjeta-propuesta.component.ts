@@ -13,6 +13,7 @@ import {
   banderas,
   cambiosDePropuesta,
   camposOriginal,
+  esDeConversacion,
   estaCompleta,
   faltantes,
   formDePropuesta,
@@ -69,6 +70,10 @@ export class TarjetaPropuestaComponent {
   protected readonly notas = computed(() => (this.propuesta().flags ?? []).map(texto => ({ texto, tipo: tipoDeFlag(texto) })));
   protected readonly avisoIncompleta = AVISO_INCOMPLETA;
   protected readonly editandoDetalle = signal(false);
+  /** Dictado en vivo y ya ligado a su nota: el chip "Acordado en vivo". */
+  protected readonly acordadoEnVivo = computed(() => esDeConversacion(this.propuesta()) && !!this.propuesta().documento_id);
+  /** La cita de la nota; sin nota de reunión no hay cita que mostrar. */
+  protected readonly cita = computed(() => (this.propuesta().documento_id ? this.propuesta().cita : null));
 
   /** Lo que falta en el formulario tal como está ahora (se recalcula al escribir). */
   protected falta() {

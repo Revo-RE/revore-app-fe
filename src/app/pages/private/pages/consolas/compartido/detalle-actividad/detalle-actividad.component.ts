@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { leerDetalle } from './detalle.logica';
+import { conLigas, leerDetalle } from './detalle.logica';
 
 /**
  * Muestra el detalle: las líneas con etiqueta como una lista corta, el resto
  * como texto y la cita de la nota como cita, con "Abrir nota" si hay liga.
+ * Las ligas escritas en el detalle ("Nota de la reunión: https://…") se abren.
  */
 @Component({
   selector: 'app-detalle-actividad',
@@ -12,6 +13,10 @@ import { leerDetalle } from './detalle.logica';
     .campos {
       margin: 0 0 8px;
       font-size: 13px;
+    }
+    .campos dd,
+    .texto {
+      overflow-wrap: anywhere;
     }
     .texto {
       margin: 0 0 8px;
@@ -33,16 +38,17 @@ import { leerDetalle } from './detalle.logica';
     }
   `,
   template: `
-    @if (leido().campos.length) {
+    @if (campos().length) {
       <dl class="c-datos campos">
-        @for (c of leido().campos; track $index) {
+        @for (c of campos(); track $index) {
           <dt>{{ c.etiqueta }}</dt>
-          <dd>{{ c.valor }}</dd>
+          <!-- En una línea: el texto lleva sus propios espacios y saltos -->
+          <dd>@for (p of c.partes; track $index) {@if (p.url) {<a class="c-liga" [href]="p.url" target="_blank" rel="noopener noreferrer">{{ p.texto }}</a>} @else {<span>{{ p.texto }}</span>}}</dd>
         }
       </dl>
     }
-    @if (leido().texto; as t) {
-      <p class="texto">{{ t }}</p>
+    @if (partesTexto().length) {
+      <p class="texto">@for (p of partesTexto(); track $index) {@if (p.url) {<a class="c-liga" [href]="p.url" target="_blank" rel="noopener noreferrer">{{ p.texto }}</a>} @else {<span>{{ p.texto }}</span>}}</p>
     }
     @if (citaFinal(); as c) {
       <blockquote class="cita">
@@ -61,5 +67,10 @@ export class DetalleActividadComponent {
   readonly urlNota = input<string | null>(null);
 
   protected readonly leido = computed(() => leerDetalle(this.texto()));
+  protected readonly campos = computed(() =>
+    this.leido().campos.map(c => ({ etiqueta: c.etiqueta, partes: conLigas(c.valor) })),
+  );
+  /** El texto sin etiqueta, en pedazos: texto y ligas. */
+  protected readonly partesTexto = computed(() => conLigas(this.leido().texto));
   protected readonly citaFinal = computed(() => this.cita()?.trim() || this.leido().cita);
 }

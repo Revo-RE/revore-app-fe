@@ -21,12 +21,22 @@ export function filtroDePropuestas(perfil: PerfilConsola | null, csaNombre: stri
   return null;
 }
 
-// ─── Agrupar por nota ──────────────────────────────────────────────────────
+// ─── Agrupar por nota (o por conversación, si todavía no hay nota) ─────────
+
+/** Compromiso que el CSA le dictó a Claude en una junta en vivo. */
+export function esDeConversacion(p: Pick<Propuesta, 'origen'>): boolean {
+  return p.origen === 'conversacion';
+}
 
 export interface GrupoNota {
-  documentoId: string;
-  documentoUrl: string;
+  /** `documento_id`; sin nota, el contexto y la fecha de la conversación. */
+  clave: string;
+  /** null: acordado en conversación y todavía sin nota de reunión. */
+  documentoId: string | null;
+  documentoUrl: string | null;
   documentoTitulo: string;
+  /** Sin nota: dónde y cuándo se acordó (de `contexto`). */
+  contexto: string | null;
   reunionFecha: string | null;
   /** La propuesta de evidencia pendiente de esta nota, si hay. */
   evidencia: Propuesta | null;
@@ -35,23 +45,41 @@ export interface GrupoNota {
   interna: boolean;
 }
 
-/** Agrupa por `documento_id`; la reunión más reciente primero (sin fecha al final). */
+/** Con nota, `documento_id`; sin nota (acordado en vivo), `contexto` + `reunion_fecha`. */
+export function claveDeGrupo(p: Pick<Propuesta, 'documento_id' | 'contexto' | 'reunion_fecha'>): string {
+  return p.documento_id ? `nota:${p.documento_id}` : `conversacion:${p.contexto?.trim() ?? ''}|${p.reunion_fecha ?? ''}`;
+}
+
+/**
+ * Agrupa por nota; lo acordado en conversación que todavía no tiene nota, por
+ * contexto y fecha. Al vincular la nota, esas propuestas pasan al grupo de la
+ * nota. La reunión más reciente primero (sin fecha al final).
+ */
 export function agruparPorNota(pendientes: Propuesta[]): GrupoNota[] {
   const grupos = new Map<string, GrupoNota>();
   for (const p of pendientes) {
-    let g = grupos.get(p.documento_id);
+    const clave = claveDeGrupo(p);
+    let g = grupos.get(clave);
     if (!g) {
       g = {
+        clave,
         documentoId: p.documento_id,
         documentoUrl: p.documento_url,
-        documentoTitulo: p.documento_titulo || 'Nota sin título',
+        documentoTitulo: p.documento_id ? p.documento_titulo || 'Nota sin título' : 'Acordado en conversación',
+        contexto: p.documento_id ? null : p.contexto?.trim() || null,
         reunionFecha: p.reunion_fecha,
         evidencia: null,
         actividades: [],
         interna: false,
       };
-      grupos.set(p.documento_id, g);
+      grupos.set(clave, g);
     }
+    // Lo que falte en la primera propuesta, de las demás de la misma nota.
+    if (g.documentoId) {
+      g.documentoUrl ??= p.documento_url;
+      if (g.documentoTitulo === 'Nota sin título' && p.documento_titulo) g.documentoTitulo = p.documento_titulo;
+    }
+    g.reunionFecha ??= p.reunion_fecha;
     if (p.tipo === 'evidencia') g.evidencia ??= p;
     else {
       g.actividades.push(p);
@@ -59,11 +87,12 @@ export function agruparPorNota(pendientes: Propuesta[]): GrupoNota[] {
     }
   }
   for (const g of grupos.values()) g.actividades.sort((a, b) => a.creado_en.localeCompare(b.creado_en));
+  const nombre = (g: GrupoNota) => g.contexto ?? g.documentoTitulo;
   return [...grupos.values()].sort((a, b) => {
-    if (a.reunionFecha && b.reunionFecha) return b.reunionFecha.localeCompare(a.reunionFecha);
-    if (a.reunionFecha) return -1;
-    if (b.reunionFecha) return 1;
-    return a.documentoTitulo.localeCompare(b.documentoTitulo);
+    if (a.reunionFecha && b.reunionFecha && a.reunionFecha !== b.reunionFecha) return b.reunionFecha.localeCompare(a.reunionFecha);
+    if (a.reunionFecha && !b.reunionFecha) return -1;
+    if (b.reunionFecha && !a.reunionFecha) return 1;
+    return nombre(a).localeCompare(nombre(b));
   });
 }
 

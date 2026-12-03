@@ -4,14 +4,15 @@ import type { Json } from '../nucleo/supabase.types';
 import type { Fila } from '../nucleo/tipos';
 import { exito, type Resultado } from '../nucleo/resultado';
 
-// Propuestas de Claude (revisión de notas de Gemini). Claude no escribe en la
-// rutina ni en actividades: deja propuestas. La base rechaza cualquier UPDATE
+// Propuestas de Claude (revisión de notas de Gemini, o compromisos que el CSA
+// le dicta en una junta en vivo). Claude no escribe en la rutina ni en
+// actividades: deja propuestas. La base rechaza cualquier UPDATE
 // directo a propuestas_claude; aquí solo se leen, y se cambian con las cuatro
 // funciones de la base, con la sesión del usuario.
 
 // Un solo literal: supabase-js infiere el tipo de la fila desde este texto.
 const COLUMNAS_PROPUESTA =
-  'id, tipo, csa_nombre, semana, documento_id, documento_url, documento_titulo, reunion_fecha, instancia_id, cliente_nombre, proyecto_id, titulo, responsable_rol, responsable_nombre, vence, metrica_exito, detalle, cita, flags, estado, original, editado_en, editado_por, motivo_descarte, actividad_id, resuelto_en, creado_en';
+  'id, tipo, csa_nombre, semana, origen, contexto, vinculo, documento_id, documento_url, documento_titulo, reunion_fecha, instancia_id, cliente_nombre, proyecto_id, titulo, responsable_rol, responsable_nombre, vence, metrica_exito, detalle, cita, flags, estado, original, editado_en, editado_por, motivo_descarte, actividad_id, resuelto_en, creado_en';
 
 export type Propuesta = Pick<
   Fila<'propuestas_claude'>,
@@ -19,6 +20,13 @@ export type Propuesta = Pick<
   | 'tipo'
   | 'csa_nombre'
   | 'semana'
+  /** 'nota' (de una nota de Gemini) o 'conversacion' (el CSA la dictó en vivo; siempre un compromiso). */
+  | 'origen'
+  /** En 'conversacion': dónde y cuándo se acordó ("Junta con Axel (Revo), 3 dic 2026, en vivo"). */
+  | 'contexto'
+  /** La propuesta de evidencia que creó la base al vincular la nota a lo acordado en vivo. */
+  | 'vinculo'
+  /** Los tres `documento_*` son null en 'conversacion' hasta que se vincula la nota. */
   | 'documento_id'
   | 'documento_url'
   | 'documento_titulo'

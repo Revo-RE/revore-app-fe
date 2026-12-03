@@ -13,7 +13,11 @@ import { FilaEvidenciaComponent } from './fila-evidencia.component';
 import { TarjetaPropuestaComponent } from './tarjeta-propuesta.component';
 import type { Cartera, GrupoNota, OpcionInstancia } from './propuestas.logica';
 
-/** Las propuestas de una nota de Gemini: su evidencia y sus compromisos. */
+/**
+ * Las propuestas de una nota de Gemini: su evidencia y sus compromisos. O lo
+ * acordado en conversación que todavía no tiene nota: solo compromisos, sin
+ * "Abrir nota" ni evidencia.
+ */
 @Component({
   selector: 'app-nota-propuestas',
   imports: [FilaEvidenciaComponent, TarjetaPropuestaComponent],
@@ -45,28 +49,44 @@ import type { Cartera, GrupoNota, OpcionInstancia } from './propuestas.logica';
     .detenido {
       margin: 12px 0 0;
     }
+    .sin-nota {
+      margin-left: 8px;
+      vertical-align: middle;
+      font-weight: 600;
+    }
   `,
   template: `
     <section class="c-tarjeta nota">
       <header class="cabeza">
         <div>
-          <h3 class="titulo">{{ grupo().documentoTitulo }}</h3>
-          <span class="fecha">
-            @if (grupo().interna) {
-              Junta interna de Revo
-              @if (fecha()) {
-                ·
+          @if (grupo().documentoId) {
+            <h3 class="titulo">{{ grupo().documentoTitulo }}</h3>
+            <span class="fecha">
+              @if (grupo().interna) {
+                Junta interna de Revo
+                @if (fecha()) {
+                  ·
+                }
               }
-            }
-            @if (fecha(); as f) {
-              Reunión del {{ f }}
-            }
-          </span>
+              @if (fecha(); as f) {
+                Reunión del {{ f }}
+              }
+            </span>
+          } @else {
+            <!-- Acordado en vivo: todavía no hay nota de reunión -->
+            <h3 class="titulo">
+              Acordado en conversación
+              <span class="c-pill sin-nota">Sin nota de reunión</span>
+            </h3>
+            <span class="fecha">{{ lineaConversacion() }}</span>
+          }
         </div>
         <div class="acciones">
-          <a class="c-boton c-boton--secundario c-boton--chico" [href]="grupo().documentoUrl" target="_blank" rel="noopener noreferrer">
-            Abrir nota
-          </a>
+          @if (grupo().documentoUrl; as url) {
+            <a class="c-boton c-boton--secundario c-boton--chico" [href]="url" target="_blank" rel="noopener noreferrer">
+              Abrir nota
+            </a>
+          }
           @if (editable()) {
             <button type="button" class="c-boton c-boton--chico" [disabled]="procesando()" (click)="aceptarTodo()">
               {{ procesando() ? 'Aceptando…' : 'Aceptar todo' }}
@@ -82,13 +102,16 @@ import type { Cartera, GrupoNota, OpcionInstancia } from './propuestas.logica';
         </p>
       }
 
-      <app-fila-evidencia
-        [grupo]="grupo()"
-        [editable]="editable()"
-        [opciones]="opcionesEvidencia()"
-        [etiquetaInstancia]="etiquetaInstancia()"
-        (cambio)="cambio.emit()"
-      />
+      <!-- Sin nota no hay liga que usar como evidencia -->
+      @if (grupo().documentoId) {
+        <app-fila-evidencia
+          [grupo]="grupo()"
+          [editable]="editable()"
+          [opciones]="opcionesEvidencia()"
+          [etiquetaInstancia]="etiquetaInstancia()"
+          (cambio)="cambio.emit()"
+        />
+      }
 
       @for (a of grupo().actividades; track a.id) {
         <app-tarjeta-propuesta
@@ -123,6 +146,10 @@ export class NotaPropuestasComponent {
     const f = this.grupo().reunionFecha;
     return f ? etiquetaFechaHora(f) : '';
   });
+  /** "{contexto} · {fecha}" de lo acordado en vivo. */
+  protected readonly lineaConversacion = computed(() =>
+    [this.grupo().contexto, this.fecha()].filter(Boolean).join(' · '),
+  );
 
   private readonly filaEvidencia = viewChild(FilaEvidenciaComponent);
   private readonly tarjetas = viewChildren(TarjetaPropuestaComponent);

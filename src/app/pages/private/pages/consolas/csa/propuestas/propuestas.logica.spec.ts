@@ -9,6 +9,8 @@ import {
   cambiosDePropuesta,
   camposOriginal,
   carteraDe,
+  claveDeGrupo,
+  esDeConversacion,
   esInterna,
   estaCompleta,
   faltantes,
@@ -25,6 +27,9 @@ function prop(parcial: Partial<Propuesta>): Propuesta {
     tipo: 'actividad',
     csa_nombre: 'PRUEBA',
     semana: '2026-S49',
+    origen: 'nota',
+    contexto: null,
+    vinculo: false,
     documento_id: 'doc',
     documento_url: 'https://example.com/nota',
     documento_titulo: 'Junta',
@@ -99,6 +104,71 @@ describe('consolas · propuestas (lógica)', () => {
     expect(grupos[0].evidencia?.id).toBe('e1');
     expect(grupos[0].actividades.map(a => a.id)).toEqual(['a3', 'a2']);
     expect(grupos[1].evidencia).toBeNull();
+  });
+
+  describe('lo acordado en conversación', () => {
+    const enVivo = (parcial: Partial<Propuesta>) =>
+      prop({
+        origen: 'conversacion',
+        contexto: 'Junta con Axel (Revo), 3 dic 2026, en vivo',
+        documento_id: null,
+        documento_url: null,
+        documento_titulo: null,
+        reunion_fecha: '2026-12-03',
+        ...parcial,
+      });
+
+    it('sin nota, agrupa por contexto y fecha, sin liga', () => {
+      const grupos = agruparPorNota([
+        enVivo({ id: 'c1' }),
+        enVivo({ id: 'c2', creado_en: '2026-12-01T09:00:00Z' }),
+        enVivo({ id: 'c3', contexto: 'Llamada con la agencia', reunion_fecha: '2026-12-03' }),
+        enVivo({ id: 'c4', reunion_fecha: '2026-12-02' }),
+      ]);
+      expect(grupos.length).toBe(3);
+      const junta = grupos.find(g => g.actividades.some(a => a.id === 'c1'))!;
+      expect(junta.actividades.map(a => a.id)).toEqual(['c2', 'c1']);
+      expect(junta.documentoId).toBeNull();
+      expect(junta.documentoUrl).toBeNull();
+      expect(junta.documentoTitulo).toBe('Acordado en conversación');
+      expect(junta.contexto).toBe('Junta con Axel (Revo), 3 dic 2026, en vivo');
+      expect(junta.evidencia).toBeNull();
+      // Misma junta en otra fecha: otro grupo.
+      expect(grupos.find(g => g.actividades.some(a => a.id === 'c4'))).not.toBe(junta);
+      expect(new Set(grupos.map(g => g.clave)).size).toBe(3);
+    });
+
+    it('con la nota ligada, se junta con el grupo de esa nota y su evidencia', () => {
+      const grupos = agruparPorNota([
+        prop({ id: 'n1', documento_id: 'doc-junta', documento_titulo: 'Junta Axel', reunion_fecha: '2026-12-03' }),
+        enVivo({ id: 'c1', documento_id: 'doc-junta', documento_url: 'https://docs.google.com/x', documento_titulo: 'Junta Axel' }),
+        prop({ id: 'e1', tipo: 'evidencia', vinculo: true, documento_id: 'doc-junta', reunion_fecha: '2026-12-03' }),
+      ]);
+      expect(grupos.length).toBe(1);
+      expect(grupos[0].clave).toBe('nota:doc-junta');
+      expect(grupos[0].documentoTitulo).toBe('Junta Axel');
+      expect(grupos[0].contexto).toBeNull();
+      expect(grupos[0].evidencia?.id).toBe('e1');
+      expect(grupos[0].actividades.map(a => a.id).sort()).toEqual(['c1', 'n1']);
+    });
+
+    it('notas y conversaciones van juntas por fecha, la más reciente primero', () => {
+      const grupos = agruparPorNota([
+        prop({ id: 'n-vieja', documento_id: 'vieja', reunion_fecha: '2026-11-28' }),
+        enVivo({ id: 'c-hoy', reunion_fecha: '2026-12-03' }),
+        prop({ id: 'n-sin-fecha', documento_id: 'sin-fecha', reunion_fecha: null }),
+        prop({ id: 'n-ayer', documento_id: 'ayer', reunion_fecha: '2026-12-02' }),
+      ]);
+      expect(grupos.map(g => g.actividades[0].id)).toEqual(['c-hoy', 'n-ayer', 'n-vieja', 'n-sin-fecha']);
+    });
+
+    it('la clave del grupo: la nota si hay; si no, contexto y fecha', () => {
+      expect(claveDeGrupo({ documento_id: 'd1', contexto: 'X', reunion_fecha: '2026-12-03' })).toBe('nota:d1');
+      expect(claveDeGrupo({ documento_id: null, contexto: ' X ', reunion_fecha: '2026-12-03' })).toBe('conversacion:X|2026-12-03');
+      expect(claveDeGrupo({ documento_id: null, contexto: null, reunion_fecha: null })).toBe('conversacion:|');
+      expect(esDeConversacion({ origen: 'conversacion' })).toBeTrue();
+      expect(esDeConversacion({ origen: 'nota' })).toBeFalse();
+    });
   });
 
   it('lee qué resaltar de las notas de Claude (flags)', () => {

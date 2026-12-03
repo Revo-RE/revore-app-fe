@@ -47,7 +47,7 @@
       <p class="c-vacio">{{ editable() ? 'No tienes propuestas pendientes.' : csa() + ' no tiene propuestas pendientes.' }}</p>
     }
   } @else {
-    @for (g of grupos(); track g.documentoId) {
+    @for (g of grupos(); track g.clave) {
       <app-nota-propuestas
         [grupo]="g"
         [editable]="editable()"
@@ -101,9 +101,15 @@
                     }
                   </td>
                   <td>
-                    <a class="c-liga" [href]="r.documento_url" target="_blank" rel="noopener noreferrer">
-                      {{ r.documento_titulo || 'Nota' }}
-                    </a>
+                    @if (r.documento_url; as url) {
+                      <a class="c-liga" [href]="url" target="_blank" rel="noopener noreferrer">
+                        {{ r.documento_titulo || 'Nota' }}
+                      </a>
+                    } @else if (r.origen === 'conversacion') {
+                      <span [attr.title]="r.contexto || null">Acordado en conversación</span>
+                    } @else {
+                      —
+                    }
                   </td>
                   <td>
                     @if (r.estado === 'aceptada') {

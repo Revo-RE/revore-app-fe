@@ -167,7 +167,10 @@ export class FilaEvidenciaComponent {
       this.error.set(errorLocal('Elige de qué instancia es evidencia esta nota.'));
       return;
     }
-    const ok = await this.ejecutar(() => this.repo.evidenciaDeNota(this.grupo().documentoId, this.instanciaElegida));
+    // Lo acordado en conversación sin nota no tiene liga que usar como evidencia.
+    const documentoId = this.grupo().documentoId;
+    if (!documentoId) return;
+    const ok = await this.ejecutar(() => this.repo.evidenciaDeNota(documentoId, this.instanciaElegida));
     if (ok) this.eligiendo.set(false);
   }
 
