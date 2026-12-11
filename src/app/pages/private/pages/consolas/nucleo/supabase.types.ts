@@ -2536,10 +2536,13 @@ export type Database = {
           clave: string
           creado_en: string
           dia_sugerido: string | null
+          eliminado_en: string | null
+          eliminado_por: string | null
           id: string
           nombre: string
           notas: string | null
           orden: number
+          para_todos: boolean
           requiere_evidencia: boolean
           rol: string
           unidad: string
@@ -2552,10 +2555,13 @@ export type Database = {
           clave: string
           creado_en?: string
           dia_sugerido?: string | null
+          eliminado_en?: string | null
+          eliminado_por?: string | null
           id?: string
           nombre: string
           notas?: string | null
           orden?: number
+          para_todos?: boolean
           requiere_evidencia?: boolean
           rol?: string
           unidad: string
@@ -2567,10 +2573,13 @@ export type Database = {
           clave?: string
           creado_en?: string
           dia_sugerido?: string | null
+          eliminado_en?: string | null
+          eliminado_por?: string | null
           id?: string
           nombre?: string
           notas?: string | null
           orden?: number
+          para_todos?: boolean
           requiere_evidencia?: boolean
           rol?: string
           unidad?: string
@@ -2613,6 +2622,61 @@ export type Database = {
             columns: ["catalogo_id"]
             isOneToOne: false
             referencedRelation: "rutina_catalogo"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rutina_catalogo_csas: {
+        Row: {
+          activo: boolean
+          baja_en: string | null
+          baja_motivo: string | null
+          baja_por: string | null
+          catalogo_id: string
+          creado_en: string
+          creado_por: string
+          desde_semana: string
+          id: string
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          activo?: boolean
+          baja_en?: string | null
+          baja_motivo?: string | null
+          baja_por?: string | null
+          catalogo_id: string
+          creado_en?: string
+          creado_por: string
+          desde_semana: string
+          id?: string
+          usuario_id: string
+        }
+        Update: {
+          activo?: boolean
+          baja_en?: string | null
+          baja_motivo?: string | null
+          baja_por?: string | null
+          catalogo_id?: string
+          creado_en?: string
+          creado_por?: string
+          desde_semana?: string
+          id?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rutina_catalogo_csas_catalogo_id_fkey"
+            columns: ["catalogo_id"]
+            isOneToOne: false
+            referencedRelation: "rutina_catalogo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rutina_catalogo_csas_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "consola_usuarios"
             referencedColumns: ["id"]
           },
         ]
@@ -3771,7 +3835,20 @@ export type Database = {
           p_notas?: string
           p_requiere_evidencia?: boolean
           p_unidad: string
+          p_usuario_ids?: string[]
         }
+        Returns: Json
+      }
+      consolas_catalogo_alcance: {
+        Args: {
+          p_catalogo_id: string
+          p_motivo: string
+          p_usuario_ids: string[]
+        }
+        Returns: Json
+      }
+      consolas_catalogo_eliminar: {
+        Args: { p_catalogo_id: string; p_motivo: string }
         Returns: Json
       }
       consolas_catalogo_reactivar: {
