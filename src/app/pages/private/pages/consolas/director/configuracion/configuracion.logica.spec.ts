@@ -5,8 +5,11 @@ import type { FilaDirectorio } from '../../datos/usuarios.repo';
 import {
   ESTANDAR,
   UNIDADES_NUEVA,
+  PARA_TODOS,
+  alcanceDe,
   armarFilasCatalogo,
   armarTarjetas,
+  asignadosPorInstancia,
   bannerQuitada,
   borradorDesdeReglas,
   cadenciaDelCatalogo,
@@ -25,19 +28,27 @@ import {
   laGenera,
   lineaCambioCatalogo,
   lineaHistorial,
+  mismoAlcance,
   motivoNoSeGenera,
   nombreAutomatico,
+  nombresDeAlcance,
   opcionesCadencia,
   opcionesDeFila,
   opcionesPosicion,
   otrosElementosPorProyecto,
+  paraEnFrase,
   retiradasDelCatalogo,
   reunionesDeCadencia,
   reunionesDesdeBorrador,
   semanasDeVistaPrevia,
   siguenConSuReunion,
+  textoEliminada,
+  textoPara,
+  textoReactivar,
   textoRetirada,
   usadosFueraDe,
+  usuarioIdsDeAlcance,
+  validarAlcance,
   validarBorrador,
   validarInstancia,
   validarMotivo,
@@ -57,6 +68,7 @@ function elemento(parcial: Partial<ElementoCatalogo>): ElementoCatalogo {
     dia_sugerido: null,
     notas: null,
     vigente_desde: null,
+    para_todos: true,
     ...parcial,
   };
 }
@@ -295,8 +307,18 @@ describe('consolas · configuración (lógica)', () => {
         por: 'u-pancho',
         en: '2026-12-03T19:30:00Z',
         desde_semana: '2026-S50',
+        instancia: null,
       },
-      { id: 'k2', catalogo_id: 'cat-vieja', accion: 'retiro', motivo: 'Antes', por: 'u-pancho', en: '2026-11-01T19:30:00Z', desde_semana: '2026-S45' },
+      {
+        id: 'k2',
+        catalogo_id: 'cat-vieja',
+        accion: 'retiro',
+        motivo: 'Antes',
+        por: 'u-pancho',
+        en: '2026-11-01T19:30:00Z',
+        desde_semana: '2026-S45',
+        instancia: null,
+      },
       {
         id: 'k3',
         catalogo_id: 'cat-nueva',
@@ -305,8 +327,18 @@ describe('consolas · configuración (lógica)', () => {
         por: 'Axel',
         en: '2026-12-03T18:00:00Z',
         desde_semana: '2026-S50',
+        instancia: null,
       },
-      { id: 'k4', catalogo_id: 'cat-x', accion: 'reactivacion', motivo: ' ', por: 'u-pancho', en: '2026-12-02T18:00:00Z', desde_semana: '2026-S50' },
+      {
+        id: 'k4',
+        catalogo_id: 'cat-x',
+        accion: 'reactivacion',
+        motivo: ' ',
+        por: 'u-pancho',
+        en: '2026-12-02T18:00:00Z',
+        desde_semana: '2026-S50',
+        instancia: null,
+      },
     ];
 
     it('retiradas aparte, en `orden`, con su último retiro', () => {
@@ -391,6 +423,120 @@ describe('consolas · configuración (lógica)', () => {
     });
   });
 
+  describe('para quién es una instancia', () => {
+    const directorio: FilaDirectorio[] = [
+      { id: 'u-prueba', nombre: 'Axel', rol: 'csa', csa_nombre: 'PRUEBA', activo: true },
+      { id: 'u-gina', nombre: 'Gina', rol: 'csa', csa_nombre: 'Gina', activo: true },
+      { id: 'u-enrique', nombre: 'Enrique', rol: 'csa', csa_nombre: 'Enrique', activo: true },
+      { id: 'u-carlos', nombre: 'Carlos', rol: 'csa', csa_nombre: 'Carlos', activo: true },
+      { id: 'u-ex', nombre: 'Ex', rol: 'csa', csa_nombre: 'Ex', activo: false },
+    ];
+    const csas = csasConfigurables(directorio);
+    const asignaciones = [
+      { catalogo_id: 'cat-solo', usuario_id: 'u-prueba' },
+      { catalogo_id: 'cat-varios', usuario_id: 'u-prueba' },
+      { catalogo_id: 'cat-varios', usuario_id: 'u-gina' },
+      { catalogo_id: 'cat-varios', usuario_id: 'u-enrique' },
+      { catalogo_id: 'cat-varios', usuario_id: 'u-carlos' },
+      { catalogo_id: 'cat-varios', usuario_id: 'u-carlos' },
+      { catalogo_id: 'cat-varios', usuario_id: 'u-desconocido' },
+    ];
+
+    it('agrupa los CSA asignados por instancia, por nombre y PRUEBA al final', () => {
+      const a = asignadosPorInstancia(asignaciones, directorio);
+      expect(a.get('cat-solo')?.map(c => c.csaNombre)).toEqual(['PRUEBA']);
+      expect(a.get('cat-varios')?.map(c => c.csaNombre)).toEqual(['Carlos', 'Enrique', 'Gina', 'PRUEBA']);
+      expect(a.has('cat-otra')).toBeFalse();
+    });
+
+    it('columna "Para": Todos, hasta 3 nombres, o 2 nombres "y N más" con la lista en el tooltip', () => {
+      expect(textoPara(true, ['Gina'])).toEqual({ texto: 'Todos', tooltip: null });
+      expect(textoPara(false, ['PRUEBA'])).toEqual({ texto: 'PRUEBA', tooltip: null });
+      expect(textoPara(false, ['Gina', 'Enrique', 'Carlos'])).toEqual({ texto: 'Gina, Enrique, Carlos', tooltip: null });
+      expect(textoPara(false, ['Gina', 'Enrique', 'Carlos', 'PRUEBA'])).toEqual({
+        texto: 'Gina, Enrique y 2 más',
+        tooltip: 'Gina, Enrique, Carlos, PRUEBA',
+      });
+      expect(textoPara(false, [])).toEqual({ texto: '—', tooltip: null });
+      expect(paraEnFrase(true, [])).toBe('todos los CSA');
+      expect(paraEnFrase(false, ['Gina', 'Enrique'])).toBe('Gina, Enrique');
+    });
+
+    it('el catálogo dice para quién es cada instancia', () => {
+      const asignados = asignadosPorInstancia(asignaciones, directorio);
+      const filas = filasDelCatalogo(
+        [
+          elemento({ id: 'cat-todos', nombre: 'Para todos', orden: 1 }),
+          elemento({ id: 'cat-solo', nombre: 'PRUEBA · solo para un CSA', orden: 2, para_todos: false }),
+          elemento({ id: 'cat-varios', nombre: 'Varios', orden: 3, para_todos: false }),
+        ],
+        '2026-S50',
+        asignados,
+      );
+      expect(filas.map(f => f.para)).toEqual(['Todos', 'PRUEBA', 'Carlos, Enrique y 2 más']);
+      expect(filas[2].paraTooltip).toBe('Carlos, Enrique, Gina, PRUEBA');
+      expect(filas.map(f => f.paraFrase)).toEqual(['todos los CSA', 'PRUEBA', 'Carlos, Enrique, Gina, PRUEBA']);
+      expect(filas[0].asignados).toEqual([]);
+      expect(filas[1].asignados.map(c => c.id)).toEqual(['u-prueba']);
+    });
+
+    it('"Para quién": precarga, nombres en el orden de la lista, ids y validación', () => {
+      const asignados = asignadosPorInstancia([...asignaciones, { catalogo_id: 'cat-ex', usuario_id: 'u-ex' }], directorio);
+      expect(alcanceDe(true, [], csas)).toEqual(PARA_TODOS);
+      expect(alcanceDe(false, asignados.get('cat-solo')!, csas)).toEqual({ todos: false, usuarioIds: ['u-prueba'] });
+      // Un CSA dado de baja no se precarga: la base solo acepta CSA activos.
+      expect(alcanceDe(false, asignados.get('cat-ex')!, csas)).toEqual({ todos: false, usuarioIds: [] });
+
+      const elegido = { todos: false, usuarioIds: ['u-prueba', 'u-gina'] };
+      expect(nombresDeAlcance(elegido, csas)).toEqual(['Gina', 'PRUEBA']);
+      expect(usuarioIdsDeAlcance(elegido)).toEqual(['u-prueba', 'u-gina']);
+      expect(usuarioIdsDeAlcance({ todos: true, usuarioIds: ['u-gina'] })).toBeNull();
+
+      expect(validarAlcance(PARA_TODOS)).toBeNull();
+      expect(validarAlcance({ todos: false, usuarioIds: [] })).toBe('Elige al menos un CSA.');
+      expect(validarAlcance(elegido)).toBeNull();
+
+      expect(mismoAlcance(elegido, { todos: false, usuarioIds: ['u-gina', 'u-prueba'] })).toBeTrue();
+      expect(mismoAlcance(elegido, { todos: false, usuarioIds: ['u-gina'] })).toBeFalse();
+      expect(mismoAlcance(PARA_TODOS, { todos: true, usuarioIds: ['u-gina'] })).toBeTrue();
+      expect(mismoAlcance(PARA_TODOS, elegido)).toBeFalse();
+    });
+
+    it('historial: "Cambio de CSA" y "Eliminación", con el nombre aunque ya no esté en el catálogo', () => {
+      const base = { motivo: 'prueba', por: 'Axel', en: '2026-12-11T18:00:00Z', desde_semana: '2026-S51' };
+      const alcance = lineaCambioCatalogo(
+        { ...base, id: 'k5', catalogo_id: 'cat-borrada', accion: 'alcance', instancia: 'PRUEBA · solo para un CSA' },
+        new Map(),
+        new Map(),
+      );
+      expect(alcance.accion).toBe('Cambio de CSA');
+      expect(alcance.instancia).toBe('PRUEBA · solo para un CSA');
+      const eliminacion = lineaCambioCatalogo(
+        { ...base, id: 'k6', catalogo_id: 'cat-x', accion: 'eliminacion', instancia: null },
+        new Map([['cat-x', 'Del catálogo']]),
+        new Map(),
+      );
+      expect(eliminacion.accion).toBe('Eliminación');
+      expect(eliminacion.instancia).toBe('Del catálogo');
+    });
+
+    it('avisos al eliminar y al reactivar', () => {
+      expect(textoEliminada(12)).toBe('Eliminada. Quedan 12 filas de semanas pasadas en el historial.');
+      expect(textoEliminada(0)).toBe('Eliminada. Quedan 0 filas de semanas pasadas en el historial.');
+      expect(textoEliminada(1)).toBe('Eliminada. Queda 1 fila de semanas pasadas en el historial.');
+      const gina = [{ id: 'u-gina', csaNombre: 'Gina' }];
+      expect(textoReactivar({ paraTodos: true, asignados: [], paraFrase: 'todos los CSA' }, '2026-S51')).toBe(
+        'Vuelve a generarse para todos los CSA desde 2026-S51.',
+      );
+      expect(textoReactivar({ paraTodos: false, asignados: gina, paraFrase: 'Gina' }, '2026-S51')).toBe(
+        'Vuelve a generarse para Gina desde 2026-S51.',
+      );
+      expect(textoReactivar({ paraTodos: false, asignados: [], paraFrase: 'todos los CSA' }, '2026-S51')).toBe(
+        'Vuelve a generarse desde 2026-S51, para los CSA que tenga asignados.',
+      );
+    });
+  });
+
   describe('rutina de un CSA', () => {
     const plan = [
       // Apertura: quitada a este CSA (en cartera, "no se genera" es la misma regla).
@@ -466,6 +612,35 @@ describe('consolas · configuración (lógica)', () => {
       const filas = armarFilasCatalogo([], armarTarjetas(plan), '2026-S50', 'Enrique');
       expect(filas.map(f => f.nombre)).toEqual(['Apertura semanal', 'Delivery C-level', 'Pre-junta']);
       expect(filas[2].notas).toBeNull();
+    });
+
+    it('una instancia solo para algunos CSA sale solo a los suyos, con el chip y sus nombres', () => {
+      const conSolo = [
+        ...catalogo,
+        elemento({ id: 'cat-solo', nombre: 'PRUEBA · solo para un CSA', unidad: 'portafolio', orden: 50, para_todos: false }),
+        elemento({ id: 'cat-evento', nombre: 'Solo por evento', cadencia: 'por_evento', orden: 60, para_todos: false }),
+      ];
+      const asignados = new Map([
+        ['cat-solo', [{ id: 'u-prueba', csaNombre: 'PRUEBA' }]],
+        ['cat-evento', [{ id: 'u-gina', csaNombre: 'Gina' }, { id: 'u-prueba', csaNombre: 'PRUEBA' }]],
+      ]);
+      const tarjetas = armarTarjetas(plan);
+
+      const deEnrique = armarFilasCatalogo(conSolo, tarjetas, '2026-S51', 'Enrique', { csaId: 'u-enrique', asignados });
+      expect(deEnrique.map(f => f.catalogoId)).not.toContain('cat-solo');
+      expect(deEnrique.map(f => f.catalogoId)).not.toContain('cat-evento');
+      expect(deEnrique.every(f => f.soloAlgunos === null)).toBeTrue();
+
+      const dePrueba = armarFilasCatalogo(conSolo, tarjetas, '2026-S51', 'PRUEBA', { csaId: 'u-prueba', asignados });
+      const solo = dePrueba.find(f => f.catalogoId === 'cat-solo')!;
+      expect(solo.soloAlgunos).toBe('PRUEBA');
+      expect(solo.clientes).toBe('Sin filas para PRUEBA');
+      expect(dePrueba.find(f => f.catalogoId === 'cat-evento')?.soloAlgunos).toBe('Gina, PRUEBA');
+
+      // Si el plan la trae, sale (el plan ya solo trae las que le tocan al CSA).
+      const conFila = armarTarjetas([...plan, fila({ catalogo_id: 'cat-solo', nombre: 'PRUEBA · solo para un CSA', orden: 50 })]);
+      const sinAsignacion = armarFilasCatalogo(conSolo, conFila, '2026-S51', 'Enrique', { csaId: 'u-enrique', asignados: new Map() });
+      expect(sinAsignacion.find(f => f.catalogoId === 'cat-solo')?.soloAlgunos).toBe('Solo algunos CSA');
     });
 
     it('una retirada no sale en la tabla aunque el plan la traiga', () => {

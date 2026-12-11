@@ -16,16 +16,36 @@ import type { ElementoCatalogo } from '../../datos/configuracion.repo';
 import type { ErrorConsola } from '../../nucleo/errores';
 import { textoONulo } from '../../nucleo/formularios';
 import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.component';
-import { UNIDADES_NUEVA, cadenciasDeUnidad, opcionesPosicion, validarInstancia } from './configuracion.logica';
+import { ParaQuienComponent } from './para-quien.component';
+import {
+  PARA_TODOS,
+  UNIDADES_NUEVA,
+  cadenciasDeUnidad,
+  nombresDeAlcance,
+  opcionesPosicion,
+  paraEnFrase,
+  usuarioIdsDeAlcance,
+  validarAlcance,
+  validarInstancia,
+  type Alcance,
+  type CsaConfigurable,
+} from './configuracion.logica';
+
+/** Lo que regresa el diálogo al agregar: desde cuándo y para quién (en frase). */
+export interface InstanciaAgregada {
+  desde: string;
+  para: string;
+}
 
 /**
  * Agregar una instancia al catálogo de la rutina: se genera para todos los CSA
- * desde el lunes siguiente. Guarda con consolas_catalogo_agregar; si la base la
- * rechaza, el diálogo se queda abierto con su mensaje tal cual.
+ * (o solo para los elegidos) desde el lunes siguiente. Guarda con
+ * consolas_catalogo_agregar; si la base la rechaza, el diálogo se queda abierto
+ * con su mensaje tal cual.
  */
 @Component({
   selector: 'app-agregar-instancia',
-  imports: [FormsModule, AvisoErrorComponent],
+  imports: [FormsModule, AvisoErrorComponent, ParaQuienComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     dialog {
@@ -120,6 +140,7 @@ import { UNIDADES_NUEVA, cadenciasDeUnidad, opcionesPosicion, validarInstancia }
         <input type="checkbox" [(ngModel)]="requiereEvidencia" [disabled]="guardando()" />
         Requiere evidencia
       </label>
+      <app-para-quien [csas]="csas()" [(alcance)]="alcance" [deshabilitado]="guardando()" />
       <label class="c-campo">
         <span>Motivo</span>
         <textarea class="c-input" maxlength="300" [(ngModel)]="motivo" [disabled]="guardando()"></textarea>
@@ -130,7 +151,7 @@ import { UNIDADES_NUEVA, cadenciasDeUnidad, opcionesPosicion, validarInstancia }
       }
 
       <div class="pie">
-        <span class="desde">Se genera para todos los CSA desde {{ desde() }}.</span>
+        <span class="desde">Se genera para {{ paraFrase() }} desde {{ desde() }}.</span>
         <div class="acciones">
           <button type="button" class="c-boton c-boton--secundario" [disabled]="guardando()" (click)="cancelar()">
             Cancelar
@@ -149,9 +170,11 @@ export class AgregarInstanciaComponent {
   /** El catálogo de los CSA (activas y retiradas): nombres ocupados y posiciones. */
   readonly catalogo = input.required<ElementoCatalogo[]>();
   readonly desde = input.required<string>();
+  /** CSA activos, para "Solo algunos CSA". */
+  readonly csas = input.required<CsaConfigurable[]>();
 
-  /** Se agregó: trae la semana desde la que se genera. */
-  readonly agregada = output<string>();
+  /** Se agregó: trae desde qué semana y para quién. */
+  readonly agregada = output<InstanciaAgregada>();
   readonly cerrar = output<void>();
 
   protected readonly unidades = UNIDADES_NUEVA;
@@ -159,6 +182,9 @@ export class AgregarInstanciaComponent {
   protected readonly cadencia = signal('semanal');
   protected readonly cadencias = computed(() => cadenciasDeUnidad(this.unidad()));
   protected readonly posiciones = computed(() => opcionesPosicion(this.catalogo()));
+  protected readonly alcance = signal<Alcance>(PARA_TODOS);
+  /** "todos los CSA" o "Gina, Enrique" (en el orden de la lista). */
+  protected readonly paraFrase = computed(() => paraEnFrase(this.alcance().todos, nombresDeAlcance(this.alcance(), this.csas())));
 
   protected nombre = '';
   protected diaSugerido = '';
@@ -186,10 +212,12 @@ export class AgregarInstanciaComponent {
   }
 
   protected async guardar(): Promise<void> {
-    const invalido = validarInstancia(
-      { nombre: this.nombre, unidad: this.unidad(), cadencia: this.cadencia(), motivo: this.motivo },
-      this.catalogo(),
-    );
+    const invalido =
+      validarAlcance(this.alcance()) ??
+      validarInstancia(
+        { nombre: this.nombre, unidad: this.unidad(), cadencia: this.cadencia(), motivo: this.motivo },
+        this.catalogo(),
+      );
     if (invalido) {
       this.error.set({ tipo: 'validacion', titulo: 'Falta un dato', mensaje: invalido });
       return;
@@ -205,10 +233,18 @@ export class AgregarInstanciaComponent {
       requiereEvidencia: this.requiereEvidencia,
       despuesDe: this.despuesDe || null,
       motivo: this.motivo.trim(),
+      usuarioIds: usuarioIdsDeAlcance(this.alcance()),
     });
     this.guardando.set(false);
-    if (r.ok) this.agregada.emit(r.datos.desdeSemana || this.desde());
-    else this.error.set(r.error);
+    if (r.ok) {
+      // Lo que dice la base; si no trae nombres, lo elegido aquí.
+      const para = r.datos.paraTodos
+        ? paraEnFrase(true, [])
+        : r.datos.csas.length
+          ? paraEnFrase(false, r.datos.csas)
+          : this.paraFrase();
+      this.agregada.emit({ desde: r.datos.desdeSemana || this.desde(), para });
+    } else this.error.set(r.error);
   }
 
   protected cancelar(): void {

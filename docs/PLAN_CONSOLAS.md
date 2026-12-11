@@ -120,6 +120,14 @@ la marca y la idea de la pantalla de usuarios.
 | En lo acordado en vivo, `documento_id`, `documento_url` y `documento_titulo` son null hasta que se vincula la nota. Al vincularla, la base llena esos campos y crea la propuesta de evidencia (`vinculo = true`). | Propuestas agrupa por `documento_id` y, sin nota, por `contexto` + `reunion_fecha`. Toda liga a la nota es a prueba de null. |
 | Formato del detalle (corrección de Axel, 3 dic): bloques separados por una línea vacía, con las etiquetas "Contexto:", "Qué incluye:", "Entregable:", "Depende de:", "Hora:", "Cita de la nota: «…»", "Responsable propuesto:", "Fuente:" y "Nota de la reunión:". "Fuente:" es "{título de la nota} — {url}" (nota de Gemini), "acordado en conversación — {contexto} (sin nota de reunión)" (dictado sin nota) o "acordado en conversación — {contexto}" seguido, en el mismo bloque, de "Nota de la reunión: {título} — {url}". Si la nota se vincula después de aceptar, "Nota de la reunión" llega como bloque propio al final. | El detalle (Propuestas y Compromisos) lee esas etiquetas; la línea vacía cierra el campo. En "Fuente" y "Nota de la reunión", "{título} — {url}" se parte en la ÚLTIMA raya (los títulos traen " - ") y se muestra como liga con el título. |
 
+**11 dic 2026 (para qué CSA es cada instancia y eliminar retiradas):**
+
+| Decisión | Efecto en el plan |
+|---|---|
+| Axel aplicó `20261211000000_consolas_catalogo_alcance`. Una instancia del catálogo es para todos los CSA (`para_todos`) o solo para los de `rutina_catalogo_csas` (solo lectura; se usan las filas con `activo = true`). Se elige al agregarla y se cambia después con `consolas_catalogo_alcance` (motivo obligatorio). Un CSA que se agrega la recibe desde la próxima semana; uno que se quita deja de recibirla en la generación del lunes. | "Para" en el catálogo, "Para quién" al agregar y "Cambiar CSA…" por fila. `consolas_config_plan` ya trae a cada CSA solo lo que le toca; la tabla de un CSA tampoco muestra las que no son suyas. |
+| Una retirada se puede eliminar (`consolas_catalogo_eliminar`, motivo obligatorio): marca `eliminado_en`, sale de la Configuración y no se puede reactivar. Su fila y sus filas de rutina pasadas se quedan. Una activa no se puede eliminar. | Solo el catálogo de Configuración filtra `eliminado_en is null`. Rutina, Compromisos y Estadísticas nunca filtran por `eliminado_en` ni por `activo`. El historial del catálogo trae el nombre con cada cambio, así que los de una eliminada siguen con su nombre. |
+| Historial del catálogo: acciones nuevas `alcance` ("Cambio de CSA") y `eliminacion` ("Eliminación"). Las funciones son solo de directores (hint `sin_acceso`); la validación llega con hint `catalogo` y se muestra tal cual. | Etiquetas nuevas; ningún hint nuevo. |
+
 ---
 
 ## 1. Lo que hay hoy
@@ -862,12 +870,14 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
 - **Lee:** `rpc('consolas_config_plan', { p_usuario_id, p_semana })` para las 4 semanas
   de la vista previa, `rpc('consolas_config_cartera', { p_usuario_id })`, `rutina_config`
   del CSA (historial y precarga del diálogo), `rutina_catalogo` con `rol = 'csa'` (activas
-  y retiradas), `rutina_catalogo_cambios` (historial del catálogo) y `consola_usuarios`
-  (CSAs y nombres de quien cambió).
+  y retiradas; nunca las eliminadas), `rutina_catalogo_cambios` (historial del catálogo,
+  con el nombre de la instancia), `rutina_catalogo_csas` con `activo = true` (para qué CSA
+  es cada instancia) y `consola_usuarios` (CSAs y nombres de quien cambió).
 - **Escribe:** `rpc('consolas_config_guardar', …)`: las reglas de un elemento para un
   cliente (o para el CSA en los elementos de cartera). `[]` vuelve al estándar. Nunca
   escribe `rutina_config` ni `proyecto_ids` / `config_id` de `rutina_instancias`. El
-  catálogo, solo con `consolas_catalogo_agregar` / `_retirar` / `_reactivar`; quitar o
+  catálogo, solo con `consolas_catalogo_agregar` (con `p_usuario_ids`; sin él = todos) /
+  `_alcance` / `_retirar` / `_reactivar` / `_eliminar`; quitar o
   devolver a un CSA, con `consolas_config_quitar_de_csa` / `consolas_config_devolver_a_csa`.
 - **En pantalla:**
   - Título "Configuración de la rutina" y el subtítulo con la semana desde la que aplican
@@ -878,25 +888,36 @@ CSA lo acepta. Base: migraciones `20261127000000_consolas_propuestas_claude`,
       "Mensual · semana 1", "Según contrato", "Por evento"), Unidad (Portafolio, Cliente,
       Proyecto), La genera ("El sistema, cada lunes", "Una fila por semana, casillas L–V",
       "El sistema, al abrir el mes", "Según la cadencia del contrato", "El CSA, cuando
-      ocurre"), Estado ("Activa", o "Desde S50" si `vigente_desde` es posterior a la semana
-      en curso) y "Retirar".
-    - "Retirar" (motivo obligatorio): "Deja de generarse para todos los CSA desde … Las
-      filas de esta semana y el histórico se quedan." Después: "Esta semana quedan N
-      filas pendientes; cada CSA las cierra o las salta."
-    - "Retiradas (n)", plegada y en gris, con quién, cuándo, desde qué semana y por qué, y
-      "Reactivar" (motivo obligatorio; "Vuelve desde …").
+      ocurre"), Para ("Todos"; los nombres de sus CSA; con más de 3, "Gina, Enrique y 2
+      más" y la lista completa en el tooltip), Estado ("Activa", o "Desde S50" si
+      `vigente_desde` es posterior a la semana en curso), "Cambiar CSA…" y "Retirar".
+    - "Cambiar CSA…" (11 dic): "Para quién" precargado con la asignación de hoy, motivo
+      obligatorio; no deja guardar la misma asignación. Después: "Desde {semana} se genera
+      para {todos los CSA | nombres}."
+    - "Retirar" (motivo obligatorio): "Deja de generarse para {todos los CSA | nombres}
+      desde … Las filas de esta semana y el histórico se quedan." Después: "Esta semana
+      quedan N filas pendientes; cada CSA las cierra o las salta."
+    - "Retiradas (n)", plegada y en gris, con quién, cuándo, desde qué semana y por qué, para
+      quién, "Reactivar" (motivo obligatorio; "Vuelve desde …") y "Eliminar" (11 dic; motivo
+      obligatorio; "Desaparece de la Configuración y no se puede reactivar. Su historial
+      (las filas de rutina de semanas pasadas) se queda."; después "Eliminada. Quedan N
+      filas de semanas pasadas en el historial."). "Eliminar" no existe en las activas.
     - "+ Agregar instancia": nombre (3–80, sin repetir una activa), unidad (Por CSA, Por
       cliente, Por proyecto), cadencia ("Según contrato" solo por cliente; no hay "cada 2
       semanas"), día sugerido, notas ("Qué cuenta como evidencia"), "Requiere evidencia"
-      (prendido), posición ("Al final" o "Después de …") y motivo obligatorio; al pie "Se
-      genera para todos los CSA desde …".
+      (prendido), posición ("Al final" o "Después de …"), "Para quién" ("Todos los CSA" por
+      omisión, o "Solo algunos CSA" con los CSA activos, PRUEBA al final, y al menos uno) y
+      motivo obligatorio; al pie "Se genera para {todos los CSA | Gina, Enrique} desde …".
     - "Historial del catálogo" plegable, lo más nuevo primero: fecha, instancia, acción
-      (Alta, Retiro, Reactivación), motivo, desde y quién.
+      (Alta, Retiro, Reactivación, Cambio de CSA, Eliminación), motivo, desde y quién. Los
+      cambios de una eliminada siguen ahí con su nombre.
   - **Rutina por CSA:** selector de CSA (activos, PRUEBA al final; `?csa=` en la URL) y
     chips "Vista previa de": la próxima semana (por omisión) y las 3 siguientes, con "S50
     · 32 filas" (filas que se generan).
-  - Tabla "Rutina de {CSA} · semana": una fila por instancia activa, en `orden`.
-    - Columnas: Instancia (nombre y notas), Cadencia, Clientes ("Toda la cartera" en
+  - Tabla "Rutina de {CSA} · semana": una fila por instancia activa que le toca al CSA, en
+    `orden` (una que es solo para algunos CSA sale solo a los suyos).
+    - Columnas: Instancia (nombre, chip "Solo para algunos CSA" con los nombres en el
+      tooltip, y notas), Cadencia, Clientes ("Toda la cartera" en
       portafolio; los clientes del CSA en las demás; "—" en las por evento) y "Editar".
     - Bajo los clientes, una línea chica: "Ajustada en N clientes", "1 de 3 no se generan
       en S51", "Quitada a {CSA}" o "La crea el CSA cuando ocurre". Las quitadas y las
@@ -1233,6 +1254,28 @@ si sigue activa el lunes a las 6:00, se genera para todos los CSA. Se queda en
    responden "Solo los directores configuran la rutina.".
 6. Rutina, Compromisos y Estadísticas: las filas pasadas siguen igual.
 
+**Pasos de prueba de "Para quién" y "Eliminar" (11 dic)** (Axel = director; Valentina = CSA
+`PRUEBA`). Solo con el CSA PRUEBA, y lo de prueba se quita el mismo día: lo que siga activo el
+lunes a las 6:00 se genera.
+
+1. **Agregar solo para PRUEBA.** "+ Agregar instancia": "PRUEBA · solo para un CSA", Por CSA,
+   Semanal, "Solo algunos CSA" = PRUEBA, motivo. El pie dice "Se genera para PRUEBA desde
+   …". En el catálogo, "Para" = "PRUEBA" y el estado "Desde {próxima semana}". En "Rutina
+   por CSA", la vista previa S51 de PRUEBA la lista, con el chip "Solo para algunos CSA"
+   (tooltip "PRUEBA"); la de otro CSA no.
+2. **"Cambiar CSA…" a "Todos los CSA"** (motivo): "Para" = "Todos" y el historial dice
+   "Cambio de CSA". Regresarla a solo PRUEBA el mismo rato.
+3. **Validación:** "Solo algunos CSA" sin nadie no se guarda ("Elige al menos un CSA."), ni
+   al agregar ni en "Cambiar CSA…"; sin motivo, tampoco ("Escribe el motivo."). Guardar la
+   misma asignación de hoy tampoco.
+4. **Eliminar.** "Retirar" la instancia de prueba; en "Retiradas", "Eliminar" (motivo): sale
+   del catálogo y de "Retiradas", con "Eliminada. Quedan N filas de semanas pasadas en el
+   historial.". El historial del catálogo muestra Alta, Cambio de CSA (dos), Retiro y
+   Eliminación, con su nombre.
+5. Las filas activas no tienen "Eliminar".
+6. **Valentina:** no ve la pestaña ni acciones del catálogo; las funciones desde su sesión
+   responden "Solo los directores configuran la rutina.".
+
 **Pasos de prueba de lo acordado en vivo (3 dic)** (cuenta de Valentina, CSA `PRUEBA`; en
 claude.ai con el conector Revore_supabase). Los títulos de prueba empiezan con "[PRUEBA]".
 
@@ -1294,6 +1337,11 @@ claude.ai con el conector Revore_supabase). Los títulos de prueba empiezan con 
   posición, validación del alta, rutina del CSA con clientes y notas, quitada por
   `quitada_del_csa` o por la regla de cartera, aviso de quitada, "Aplicar también a" solo
   con activas); el hint `catalogo` en `errores.spec.ts`.
+- "Para quién" y eliminar (11 dic): `configuracion.logica.spec.ts` (CSA asignados por
+  instancia con PRUEBA al final, columna "Para" con "y N más" y tooltip, precarga sin CSA
+  dados de baja, ids y validación de "Solo algunos CSA", misma asignación, "Cambio de CSA"
+  y "Eliminación" con el nombre de una eliminada, avisos al eliminar y al reactivar, y la
+  tabla de un CSA solo con lo suyo y el chip).
 - Acordado en vivo: `propuestas.logica.spec.ts` (sin nota agrupa por contexto y fecha;
   con la nota vinculada se junta con su grupo y su evidencia; notas y conversaciones por
   fecha; la clave del grupo); `detalle.logica.spec.ts` (las formas que escribe la base:
@@ -1301,7 +1349,7 @@ claude.ai con el conector Revore_supabase). Los títulos de prueba empiezan con 
   después como bloque propio; la línea vacía cierra el campo; cita en dos líneas; título y
   liga partidos en la última raya; etiqueta desconocida que no se pega; ligas en el texto
   con puntuación y paréntesis, solo http/https).
-- Total: 181 pruebas, todas pasan contra los tipos generados.
+- Total: 188 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta

@@ -37,6 +37,8 @@ export type TablaLectura =
   | 'rutina_config'
   // Altas, retiros y reactivaciones del catálogo: solo cambian con consolas_catalogo_* (directores).
   | 'rutina_catalogo_cambios'
+  // CSAs de las instancias que no son para todos: solo cambian con consolas_catalogo_agregar / _alcance.
+  | 'rutina_catalogo_csas'
   // Lista madre de proyectos: solo id y Nombre, para nombrar los proyectos de una reunión agrupada.
   | 'Proyectos';
 
@@ -55,10 +57,13 @@ export type FuncionConsola =
   | 'consolas_config_guardar'
   | 'consolas_config_quitar_de_csa'
   | 'consolas_config_devolver_a_csa'
-  // Catálogo de la rutina: agregar, retirar y reactivar instancias (solo directores).
+  // Catálogo de la rutina: agregar, retirar, reactivar y eliminar (retiradas) instancias,
+  // y cambiar para qué CSA son (solo directores).
   | 'consolas_catalogo_agregar'
   | 'consolas_catalogo_retirar'
-  | 'consolas_catalogo_reactivar';
+  | 'consolas_catalogo_reactivar'
+  | 'consolas_catalogo_alcance'
+  | 'consolas_catalogo_eliminar';
 
 type Esquema = Database['public'];
 

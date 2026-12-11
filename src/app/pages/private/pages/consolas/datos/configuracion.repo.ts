@@ -85,13 +85,17 @@ export type ReglaConfig = Pick<
   | 'baja_motivo'
 >;
 
-/** Un elemento del catálogo del CSA (activo o retirado). `vigente_desde` null = desde siempre. */
+/**
+ * Un elemento del catálogo del CSA (activo o retirado; nunca uno eliminado).
+ * `vigente_desde` null = desde siempre. `para_todos` false = solo los CSA de
+ * `rutina_catalogo_csas`.
+ */
 export type ElementoCatalogo = Pick<
   Fila<'rutina_catalogo'>,
-  'id' | 'nombre' | 'cadencia' | 'unidad' | 'orden' | 'activo' | 'dia_sugerido' | 'notas' | 'vigente_desde'
+  'id' | 'nombre' | 'cadencia' | 'unidad' | 'orden' | 'activo' | 'dia_sugerido' | 'notas' | 'vigente_desde' | 'para_todos'
 >;
 
-const COLUMNAS_CATALOGO = 'id, nombre, cadencia, unidad, orden, activo, dia_sugerido, notas, vigente_desde';
+const COLUMNAS_CATALOGO = 'id, nombre, cadencia, unidad, orden, activo, dia_sugerido, notas, vigente_desde, para_todos';
 
 /**
  * Una reunión de `p_reuniones`. Elementos por proyecto: una por reunión
@@ -213,8 +217,19 @@ export class ConfiguracionRepo {
     return r.ok ? exito(textoDe(r.datos, 'desde_semana')) : r;
   }
 
-  /** El catálogo de los CSA (`rol = 'csa'`), activas y retiradas, en `orden`. */
+  /**
+   * El catálogo de los CSA (`rol = 'csa'`), activas y retiradas, en `orden`. Las
+   * eliminadas no salen en la Configuración. (Solo aquí: la rutina, Compromisos y
+   * Estadísticas nunca filtran por `eliminado_en` ni por `activo`.)
+   */
   catalogo(): Promise<Resultado<ElementoCatalogo[]>> {
-    return leer(this.cliente.lectura('rutina_catalogo').select(COLUMNAS_CATALOGO).eq('rol', 'csa').order('orden'));
+    return leer(
+      this.cliente
+        .lectura('rutina_catalogo')
+        .select(COLUMNAS_CATALOGO)
+        .eq('rol', 'csa')
+        .is('eliminado_en', null)
+        .order('orden'),
+    );
   }
 }

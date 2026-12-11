@@ -1,7 +1,7 @@
 // Lógica pura de la configuración de la rutina: sin Angular ni Supabase, para probarla aparte.
 import type { FilaDirectorio } from '../../datos/usuarios.repo';
 import type { ElementoCatalogo, FilaPlan, ReglaConfig, ReunionConfig } from '../../datos/configuracion.repo';
-import type { CambioCatalogo } from '../../datos/catalogo.repo';
+import type { AsignacionCsa, CambioCatalogo } from '../../datos/catalogo.repo';
 import { CSA_PRUEBA } from '../../nucleo/tipos';
 import { compararSemanas, desplazarSemana, etiquetaFecha, etiquetaFechaHora, fechaEnMexico } from '../../nucleo/semana';
 
@@ -12,15 +12,17 @@ export interface CsaConfigurable {
   csaNombre: string;
 }
 
+/** Por nombre, PRUEBA al final. */
+function ordenCsa(a: CsaConfigurable, b: CsaConfigurable): number {
+  return Number(a.csaNombre === CSA_PRUEBA) - Number(b.csaNombre === CSA_PRUEBA) || a.csaNombre.localeCompare(b.csaNombre);
+}
+
 /** CSAs activos del directorio, por nombre; PRUEBA al final. */
 export function csasConfigurables(directorio: FilaDirectorio[]): CsaConfigurable[] {
   return directorio
     .filter(u => u.rol === 'csa' && u.activo && !!u.csa_nombre)
     .map(u => ({ id: u.id, csaNombre: u.csa_nombre as string }))
-    .sort(
-      (a, b) =>
-        Number(a.csaNombre === CSA_PRUEBA) - Number(b.csaNombre === CSA_PRUEBA) || a.csaNombre.localeCompare(b.csaNombre),
-    );
+    .sort(ordenCsa);
 }
 
 /** El CSA pedido en `?csa=`; si no existe, el primero que no sea PRUEBA. */
@@ -453,6 +455,85 @@ export function lineaHistorial(r: ReglaConfig, ctx: ContextoHistorial): LineaHis
   };
 }
 
+// ─── Para quién es una instancia ───────────────────────────────────────────
+
+/** "Para quién": todos los CSA, o solo los elegidos. */
+export interface Alcance {
+  todos: boolean;
+  usuarioIds: string[];
+}
+
+export const PARA_TODOS: Alcance = { todos: true, usuarioIds: [] };
+
+/** catalogoId → los CSA asignados (activos), por nombre y PRUEBA al final. */
+export type AsignadosPorInstancia = ReadonlyMap<string, CsaConfigurable[]>;
+
+/** Agrupa las asignaciones por instancia, con el `csa_nombre` del directorio. */
+export function asignadosPorInstancia(
+  asignaciones: Pick<AsignacionCsa, 'catalogo_id' | 'usuario_id'>[],
+  directorio: FilaDirectorio[],
+): Map<string, CsaConfigurable[]> {
+  const nombres = new Map(directorio.map(u => [u.id, u.csa_nombre ?? u.nombre]));
+  const mapa = new Map<string, CsaConfigurable[]>();
+  for (const a of asignaciones) {
+    const csaNombre = nombres.get(a.usuario_id);
+    if (!csaNombre) continue;
+    const lista = mapa.get(a.catalogo_id) ?? [];
+    if (!lista.some(c => c.id === a.usuario_id)) lista.push({ id: a.usuario_id, csaNombre });
+    mapa.set(a.catalogo_id, lista);
+  }
+  for (const lista of mapa.values()) lista.sort(ordenCsa);
+  return mapa;
+}
+
+/** Columna "Para": "Todos"; hasta 3 nombres; o "Gina, Enrique y 2 más" con la lista completa en el tooltip. */
+export function textoPara(paraTodos: boolean, nombres: string[]): { texto: string; tooltip: string | null } {
+  if (paraTodos) return { texto: 'Todos', tooltip: null };
+  if (!nombres.length) return { texto: '—', tooltip: null };
+  if (nombres.length <= 3) return { texto: nombres.join(', '), tooltip: null };
+  return { texto: `${nombres.slice(0, 2).join(', ')} y ${nombres.length - 2} más`, tooltip: nombres.join(', ') };
+}
+
+/** En una frase: "todos los CSA" o "Gina, Enrique". */
+export function paraEnFrase(paraTodos: boolean, nombres: string[]): string {
+  return paraTodos || !nombres.length ? 'todos los CSA' : nombres.join(', ');
+}
+
+/** Los nombres de los CSA elegidos, en el orden de la lista (PRUEBA al final). */
+export function nombresDeAlcance(a: Alcance, csas: CsaConfigurable[]): string[] {
+  const elegidos = new Set(a.usuarioIds);
+  return csas.filter(c => elegidos.has(c.id)).map(c => c.csaNombre);
+}
+
+/** "Para quién" de una instancia hoy, solo con CSA que se pueden elegir (activos). */
+export function alcanceDe(paraTodos: boolean, asignados: CsaConfigurable[], csas: CsaConfigurable[]): Alcance {
+  if (paraTodos) return PARA_TODOS;
+  const activos = new Set(csas.map(c => c.id));
+  return { todos: false, usuarioIds: asignados.map(c => c.id).filter(id => activos.has(id)) };
+}
+
+/** `p_usuario_ids`: null = todos los CSA. */
+export function usuarioIdsDeAlcance(a: Alcance): string[] | null {
+  return a.todos ? null : [...a.usuarioIds];
+}
+
+export function mismoAlcance(a: Alcance, b: Alcance): boolean {
+  if (a.todos || b.todos) return a.todos === b.todos;
+  const x = new Set(a.usuarioIds);
+  return x.size === new Set(b.usuarioIds).size && b.usuarioIds.every(id => x.has(id));
+}
+
+/** "Solo algunos CSA" necesita al menos uno. */
+export function validarAlcance(a: Alcance): string | null {
+  return !a.todos && !a.usuarioIds.length ? 'Elige al menos un CSA.' : null;
+}
+
+/** Aviso al eliminar una retirada. */
+export function textoEliminada(filasHistoricas: number): string {
+  if (filasHistoricas === 1) return 'Eliminada. Queda 1 fila de semanas pasadas en el historial.';
+  return `Eliminada. Quedan ${filasHistoricas} filas de semanas pasadas en el historial.`;
+}
+
 // ─── Catálogo de la rutina · todos los CSA ─────────────────────────────────
 
 const UNIDADES_TABLA: Record<string, string> = {
@@ -520,10 +601,21 @@ export interface FilaDelCatalogo {
   estado: string;
   /** Todavía no se genera: empieza después de la semana en curso. */
   porEmpezar: boolean;
+  paraTodos: boolean;
+  /** Los CSA asignados, si no es para todos. */
+  asignados: CsaConfigurable[];
+  /** Columna "Para" y su tooltip (la lista completa, si se cortó). */
+  para: string;
+  paraTooltip: string | null;
+  /** "todos los CSA" o "Gina, Enrique", para las frases. */
+  paraFrase: string;
 }
 
-function filaDelCatalogo(c: ElementoCatalogo, semanaActual: string | null): FilaDelCatalogo {
+function filaDelCatalogo(c: ElementoCatalogo, semanaActual: string | null, asignados: AsignadosPorInstancia): FilaDelCatalogo {
   const estado = estadoDelCatalogo(c.vigente_desde, semanaActual);
+  const suyos = c.para_todos ? [] : (asignados.get(c.id) ?? []);
+  const nombres = suyos.map(a => a.csaNombre);
+  const para = textoPara(c.para_todos, nombres);
   return {
     id: c.id,
     nombre: c.nombre,
@@ -533,15 +625,24 @@ function filaDelCatalogo(c: ElementoCatalogo, semanaActual: string | null): Fila
     laGenera: laGenera(c.cadencia),
     estado,
     porEmpezar: estado !== 'Activa',
+    paraTodos: c.para_todos,
+    asignados: suyos,
+    para: para.texto,
+    paraTooltip: para.tooltip,
+    paraFrase: paraEnFrase(c.para_todos, nombres),
   };
 }
 
-/** Las instancias activas del catálogo, en `orden`. */
-export function filasDelCatalogo(catalogo: ElementoCatalogo[], semanaActual: string | null): FilaDelCatalogo[] {
+/** Las instancias activas del catálogo, en `orden`, con para quién son. */
+export function filasDelCatalogo(
+  catalogo: ElementoCatalogo[],
+  semanaActual: string | null,
+  asignados: AsignadosPorInstancia = new Map(),
+): FilaDelCatalogo[] {
   return catalogo
     .filter(c => c.activo)
     .sort((a, b) => a.orden - b.orden)
-    .map(c => filaDelCatalogo(c, semanaActual));
+    .map(c => filaDelCatalogo(c, semanaActual, asignados));
 }
 
 export interface RetiradaDelCatalogo extends FilaDelCatalogo {
@@ -549,11 +650,12 @@ export interface RetiradaDelCatalogo extends FilaDelCatalogo {
   detalle: string;
 }
 
-/** Las retiradas (`activo = false`), en `orden`, con su último retiro. */
+/** Las retiradas (`activo = false`), en `orden`, con su último retiro. Las eliminadas ya no llegan aquí. */
 export function retiradasDelCatalogo(
   catalogo: ElementoCatalogo[],
   cambios: CambioCatalogo[],
   personas: ReadonlyMap<string, string>,
+  asignados: AsignadosPorInstancia = new Map(),
 ): RetiradaDelCatalogo[] {
   return catalogo
     .filter(c => !c.activo)
@@ -572,8 +674,15 @@ export function retiradasDelCatalogo(
             .filter(Boolean)
             .join(' · ')
         : 'Retirada';
-      return { ...filaDelCatalogo(c, null), estado: 'Retirada', porEmpezar: false, detalle };
+      return { ...filaDelCatalogo(c, null, asignados), estado: 'Retirada', porEmpezar: false, detalle };
     });
+}
+
+/** Mensaje al reactivar: para quién vuelve, si se sabe. */
+export function textoReactivar(f: Pick<FilaDelCatalogo, 'paraTodos' | 'asignados' | 'paraFrase'>, desde: string): string {
+  if (f.paraTodos) return `Vuelve a generarse para todos los CSA desde ${desde}.`;
+  if (f.asignados.length) return `Vuelve a generarse para ${f.paraFrase} desde ${desde}.`;
+  return `Vuelve a generarse desde ${desde}, para los CSA que tenga asignados.`;
 }
 
 /** Aviso al retirar: desde cuándo deja de generarse y cuántas filas de esta semana siguen pendientes. */
@@ -588,6 +697,8 @@ const ACCIONES_CATALOGO: Record<string, string> = {
   alta: 'Alta',
   retiro: 'Retiro',
   reactivacion: 'Reactivación',
+  alcance: 'Cambio de CSA',
+  eliminacion: 'Eliminación',
 };
 
 export interface LineaCambioCatalogo {
@@ -600,7 +711,10 @@ export interface LineaCambioCatalogo {
   quien: string;
 }
 
-/** Una línea del "Historial del catálogo". */
+/**
+ * Una línea del "Historial del catálogo". El nombre viene con el cambio, así que
+ * los cambios de una eliminada siguen con su nombre aunque ya no esté en el catálogo.
+ */
 export function lineaCambioCatalogo(
   c: CambioCatalogo,
   nombres: ReadonlyMap<string, string>,
@@ -609,7 +723,7 @@ export function lineaCambioCatalogo(
   return {
     id: c.id,
     fecha: etiquetaFechaHora(c.en),
-    instancia: nombres.get(c.catalogo_id) ?? '—',
+    instancia: c.instancia ?? nombres.get(c.catalogo_id) ?? '—',
     accion: ACCIONES_CATALOGO[c.accion] ?? c.accion,
     motivo: c.motivo?.trim() || '—',
     desde: `desde ${c.desde_semana}`,
@@ -725,6 +839,14 @@ export interface FilaCatalogo {
   /** Línea chica bajo los clientes (ajustes, lo que no se genera esa semana). */
   nota: string | null;
   quitada: boolean;
+  /** Solo para algunos CSA: sus nombres (para el tooltip del chip). null = para todos. */
+  soloAlgunos: string | null;
+}
+
+/** Para quién es cada instancia, visto desde un CSA. */
+export interface AlcanceDelCsa {
+  csaId: string | null;
+  asignados: AsignadosPorInstancia;
 }
 
 function notaDeTarjeta(t: Tarjeta, semana: string): string | null {
@@ -741,18 +863,24 @@ function notaDeTarjeta(t: Tarjeta, semana: string): string | null {
 }
 
 /**
- * Una fila por instancia activa del catálogo, en `orden`, con lo que genera
- * para el CSA en la semana elegida. Si el catálogo no cargó, salen las del plan.
- * Una retirada no sale aquí aunque el plan la traiga.
+ * Una fila por instancia activa del catálogo que le toca al CSA, en `orden`,
+ * con lo que genera para él en la semana elegida. Si el catálogo no cargó,
+ * salen las del plan. Una retirada no sale aquí aunque el plan la traiga. Una
+ * que es solo para algunos CSA sale si el CSA es uno de ellos o si el plan la
+ * trae (el plan ya solo trae las que le tocan).
  */
 export function armarFilasCatalogo(
   catalogo: ElementoCatalogo[],
   tarjetas: Tarjeta[],
   semana: string,
   csaNombre: string,
+  alcance: AlcanceDelCsa = { csaId: null, asignados: new Map() },
 ): FilaCatalogo[] {
   const porId = new Map(tarjetas.map(t => [t.catalogoId, t]));
-  const elementos = catalogo.filter(c => c.activo);
+  const asignadosA = (id: string) => alcance.asignados.get(id) ?? [];
+  const leToca = (c: ElementoCatalogo) =>
+    c.para_todos || porId.has(c.id) || (!!alcance.csaId && asignadosA(c.id).some(a => a.id === alcance.csaId));
+  const elementos = catalogo.filter(c => c.activo && leToca(c));
   const conocidos = new Set(catalogo.map(c => c.id));
   const base = [
     ...elementos.map(c => ({
@@ -763,6 +891,7 @@ export function armarFilasCatalogo(
       unidad: c.unidad,
       cadencia: c.cadencia,
       diaSugerido: c.dia_sugerido,
+      soloAlgunos: c.para_todos ? null : asignadosA(c.id).map(a => a.csaNombre).join(', ') || 'Solo algunos CSA',
     })),
     ...tarjetas
       .filter(t => !conocidos.has(t.catalogoId))
@@ -774,6 +903,7 @@ export function armarFilasCatalogo(
         unidad: t.unidad,
         cadencia: t.cadenciaCatalogo,
         diaSugerido: t.diaSugerido,
+        soloAlgunos: null,
       })),
   ];
   return base

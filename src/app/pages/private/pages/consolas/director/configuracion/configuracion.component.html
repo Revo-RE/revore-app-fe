@@ -2,8 +2,8 @@
   <header class="config__cabeza">
     <h2 class="c-titulo-seccion">Configuración de la rutina</h2>
     <p class="config__sub">
-      Arriba, el catálogo que se genera para todos los CSA; abajo, lo que se le genera a cada uno. Todo aplica desde
-      la próxima semana ({{ desde() ?? '…' }}); la semana en curso y el histórico no cambian.
+      Arriba, el catálogo de la rutina y para qué CSA es cada instancia; abajo, lo que se le genera a cada uno. Todo
+      aplica desde la próxima semana ({{ desde() ?? '…' }}); la semana en curso y el histórico no cambian.
     </p>
   </header>
 
@@ -22,6 +22,11 @@
       <span class="config__catalogo-nota">Se genera cada lunes 6:00 am, una fila por instancia</span>
     </div>
 
+    @if (errorAsignaciones(); as e) {
+      <div class="config__relleno">
+        <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="cargarCatalogo()" />
+      </div>
+    }
     @if (errorCatalogo(); as e) {
       <div class="config__relleno">
         <app-aviso-error [error]="e" [reintentable]="true" (reintentar)="cargarCatalogo()" />
@@ -36,6 +41,7 @@
               <th>Instancia</th>
               <th>Cadencia</th>
               <th>Unidad</th>
+              <th>Para</th>
               <th>La genera</th>
               <th>Estado</th>
               <th><span class="config__oculto">Acciones</span></th>
@@ -52,11 +58,20 @@
                 </td>
                 <td class="config__nowrap">{{ f.cadencia }}</td>
                 <td>{{ f.unidad }}</td>
+                <td [attr.title]="f.paraTooltip">{{ f.para }}</td>
                 <td class="config__texto-2">{{ f.laGenera }}</td>
                 <td>
                   <span class="config__estado" [class.config__estado--nueva]="f.porEmpezar">{{ f.estado }}</span>
                 </td>
                 <td class="config__accion">
+                  <button
+                    type="button"
+                    class="c-boton c-boton--secundario c-boton--chico"
+                    [disabled]="!desde()"
+                    (click)="cambiandoCsa.set(f)"
+                  >
+                    Cambiar CSA…
+                  </button>
                   <button type="button" class="c-boton c-boton--secundario c-boton--chico" (click)="pedirRetirar(f)">
                     Retirar
                   </button>
@@ -64,7 +79,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="c-vacio">El catálogo no tiene instancias activas.</td>
+                <td colspan="7" class="c-vacio">El catálogo no tiene instancias activas.</td>
               </tr>
             }
           </tbody>
@@ -85,9 +100,13 @@
                     </td>
                     <td class="config__nowrap">{{ r.cadencia }}</td>
                     <td>{{ r.unidad }}</td>
+                    <td [attr.title]="r.paraTooltip">{{ r.para }}</td>
                     <td class="config__accion">
                       <button type="button" class="c-boton c-boton--secundario c-boton--chico" (click)="pedirReactivar(r)">
                         Reactivar
+                      </button>
+                      <button type="button" class="c-boton c-boton--secundario c-boton--chico" (click)="pedirEliminar(r)">
+                        Eliminar
                       </button>
                     </td>
                   </tr>
@@ -208,6 +227,9 @@
               <tr class="config__fila" [class.config__fila--apagada]="f.porEvento || f.quitada">
                 <td>
                   <span class="config__nombre">{{ f.nombre }}</span>
+                  @if (f.soloAlgunos; as nombres) {
+                    <span class="config__chip-alcance" [attr.title]="nombres">Solo para algunos CSA</span>
+                  }
                   @if (f.notas) {
                     <div class="config__sub-celda">{{ f.notas }}</div>
                   }
@@ -425,9 +447,20 @@
   @if (agregando()) {
     <app-agregar-instancia
       [catalogo]="catalogo()"
+      [csas]="csas()"
       [desde]="desde() ?? ''"
       (agregada)="alAgregar($event)"
       (cerrar)="agregando.set(false)"
+    />
+  }
+
+  @if (cambiandoCsa(); as f) {
+    <app-cambiar-csa
+      [instancia]="f"
+      [csas]="csas()"
+      [desde]="desde() ?? ''"
+      (guardado)="alCambiarCsa($event)"
+      (cerrar)="cambiandoCsa.set(null)"
     />
   }
 
