@@ -72,6 +72,7 @@ const HINTS_CON_MENSAJE_PROPIO: Record<string, Plantilla> = {
   semana: { tipo: 'validacion', titulo: 'Semana no válida', mensaje: 'La base no acepta esa semana.' },
   config: { tipo: 'validacion', titulo: 'No se guardó', mensaje: 'La base rechazó la configuración.' },
   catalogo: { tipo: 'validacion', titulo: 'No se guardó', mensaje: 'La base rechazó el cambio al catálogo.' },
+  por_evento: { tipo: 'validacion', titulo: 'No se registró', mensaje: 'La base no aceptó la mini-sesión.' },
 };
 
 const POR_CHECK: Record<string, Plantilla> = {

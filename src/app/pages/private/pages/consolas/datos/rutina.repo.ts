@@ -1,19 +1,24 @@
 import { Injectable, inject } from '@angular/core';
 import { ClienteConsolaService, escribirUna, leer } from './cliente-consola.service';
+import type { Database } from '../nucleo/supabase.types';
 import type { Cambios, Fila } from '../nucleo/tipos';
 import { exito, type Resultado } from '../nucleo/resultado';
 import { carteraDe, idsPorNombrar, type Cartera } from '../nucleo/cartera';
 import { ProyectosRepo } from './proyectos.repo';
+import { numeroDe, textoDe } from './catalogo.repo';
 
 // Rutina: `rutina_instancias` (la genera la base cada lunes) y su catálogo.
 // La app solo actualiza instancias: hecha, saltada y casillas de la rutina diaria.
 // El sellado, el candado y el motivo de salto los vigila la base.
 // `proyecto_ids` y `config_id` (reuniones agrupadas por la configuración del
 // director) solo se leen: la app nunca los escribe.
+// Las instancias por evento (mini-sesiones) no las genera el lunes: el CSA las
+// crea en la semana en curso con consolas_crear_por_evento, con su disparador y
+// qué pasó (`disparador`, `motivo_creacion`, `ocurrencia`).
 
 // Un solo literal (no concatenado): supabase-js infiere el tipo de la fila desde este texto.
 const COLUMNAS_INSTANCIA =
-  'id, catalogo_id, semana, csa_nombre, cliente_nombre, proyecto_id, proyecto_nombre, proyecto_ids, config_id, contraparte_nombre, fecha_objetivo, estatus, dias, evidencia_url, sin_hallazgos, justificacion, motivo_salto, hecha_en';
+  'id, catalogo_id, semana, csa_nombre, cliente_nombre, proyecto_id, proyecto_nombre, proyecto_ids, config_id, contraparte_nombre, fecha_objetivo, estatus, dias, evidencia_url, sin_hallazgos, justificacion, motivo_salto, hecha_en, disparador, motivo_creacion, ocurrencia';
 
 export type InstanciaRutina = Pick<
   Fila<'rutina_instancias'>,
@@ -35,6 +40,12 @@ export type InstanciaRutina = Pick<
   | 'justificacion'
   | 'motivo_salto'
   | 'hecha_en'
+  /** Por evento: qué la provocó (bandera_roja, pedido_fuera_de_rutina, evento_de_mercado, crisis, otro). */
+  | 'disparador'
+  /** Por evento: qué pasó, como lo escribió el CSA (máx. 500). */
+  | 'motivo_creacion'
+  /** 1, 2, 3… si el mismo proyecto (o cliente) tiene más de una esa semana. Las generadas, siempre 1. */
+  | 'ocurrencia'
 >;
 
 const COLUMNAS_CATALOGO = 'id, clave, nombre, cadencia, unidad, dia_sugerido, requiere_evidencia, orden, notas';
@@ -45,6 +56,35 @@ export type CatalogoRutina = Pick<
 >;
 
 export type { ProyectoDelCsa } from '../nucleo/cartera';
+
+/**
+ * Una instancia del catálogo que podría ser por evento. La pantalla decide
+ * cuáles le tocan al CSA (cadencia, vigencia y para quién es).
+ */
+export type CatalogoPorEvento = Pick<
+  Fila<'rutina_catalogo'>,
+  'id' | 'nombre' | 'cadencia' | 'unidad' | 'notas' | 'orden' | 'vigente_desde' | 'para_todos'
+>;
+
+/** Un proyecto del CSA (su cartera y los que ya tiene en su rutina), de consolas_mis_proyectos. */
+export type ProyectoMio = Database['public']['Functions']['consolas_mis_proyectos']['Returns'][number];
+
+export interface NuevaPorEvento {
+  catalogoId: string;
+  disparador: string;
+  motivo: string;
+  /** En las por proyecto. */
+  proyectoId: string | null;
+  /** En las por cliente. */
+  clienteNombre: string | null;
+}
+
+/** Lo que regresa consolas_crear_por_evento. */
+export interface PorEventoCreada {
+  instanciaId: string;
+  semana: string;
+  ocurrencia: number;
+}
 
 /**
  * Lo que la app puede mandar en un update de `rutina_instancias`. Nunca
@@ -139,6 +179,56 @@ export class RutinaRepo {
     const r = await this.proyectos.nombres(ids);
     if (!r.ok) console.warn('[consolas] No se leyeron los nombres de proyectos', r.error);
     return r.ok ? r.datos : new Map();
+  }
+
+  /**
+   * Lo que el CSA podría crear por evento: las instancias activas del catálogo
+   * de los CSA (sin las eliminadas) y las que tiene asignadas. No es histórico:
+   * la rutina misma nunca filtra por `activo` ni por `eliminado_en`.
+   */
+  async porEventoPosibles(usuarioId: string): Promise<Resultado<{ catalogo: CatalogoPorEvento[]; asignadas: string[] }>> {
+    const [catalogo, asignadas] = await Promise.all([
+      leer(
+        this.cliente
+          .lectura('rutina_catalogo')
+          .select('id, nombre, cadencia, unidad, notas, orden, vigente_desde, para_todos')
+          .eq('rol', 'csa')
+          .eq('activo', true)
+          .is('eliminado_en', null)
+          .order('orden'),
+      ),
+      leer(
+        this.cliente.lectura('rutina_catalogo_csas').select('catalogo_id').eq('usuario_id', usuarioId).eq('activo', true),
+      ),
+    ]);
+    if (!catalogo.ok) return catalogo;
+    // Sin las asignaciones, quedan las que son para todos (la mini-sesión lo es).
+    if (!asignadas.ok) console.warn('[consolas] No se leyeron las instancias asignadas', asignadas.error);
+    return exito({ catalogo: catalogo.datos, asignadas: asignadas.ok ? asignadas.datos.map(a => a.catalogo_id) : [] });
+  }
+
+  /** Proyectos del CSA de la sesión (cartera y los de su rutina), para elegir el de la mini-sesión. */
+  misProyectos(): Promise<Resultado<ProyectoMio[]>> {
+    return leer(this.cliente.funcion('consolas_mis_proyectos'));
+  }
+
+  /** Crea la instancia por evento en la semana en curso, para el CSA de la sesión. */
+  async crearPorEvento(n: NuevaPorEvento): Promise<Resultado<PorEventoCreada>> {
+    const r = await leer(
+      this.cliente.funcion('consolas_crear_por_evento', {
+        p_catalogo_id: n.catalogoId,
+        p_disparador: n.disparador,
+        p_motivo: n.motivo,
+        ...(n.proyectoId ? { p_proyecto_id: n.proyectoId } : {}),
+        ...(n.clienteNombre ? { p_cliente_nombre: n.clienteNombre } : {}),
+      }),
+    );
+    if (!r.ok) return r;
+    return exito({
+      instanciaId: textoDe(r.datos, 'instancia_id'),
+      semana: textoDe(r.datos, 'semana'),
+      ocurrencia: numeroDe(r.datos, 'ocurrencia') || 1,
+    });
   }
 
   saltar(id: string, motivo: string): Promise<Resultado<InstanciaRutina>> {

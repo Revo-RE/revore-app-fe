@@ -8,6 +8,14 @@
       <dd>{{ catalogo()?.cadencia ?? '—' }}</dd>
       <dt>Día sugerido</dt>
       <dd>{{ catalogo()?.dia_sugerido ?? '—' }}</dd>
+      @if (disparador(); as d) {
+        <dt>Qué la provocó</dt>
+        <dd>{{ d.etiqueta }}</dd>
+      }
+      @if (instancia().motivo_creacion; as m) {
+        <dt>Qué pasó</dt>
+        <dd class="panel__que-paso">{{ m }}</dd>
+      }
       @if (hechaEn()) {
         <dt>Hecha</dt>
         <dd>{{ hechaEn() }}</dd>

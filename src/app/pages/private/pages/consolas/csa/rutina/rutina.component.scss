@@ -15,7 +15,24 @@
 
   &__semanas {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
+  }
+
+  &__aviso {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 20;
+    max-width: min(520px, calc(100vw - 48px));
+    padding: 12px 18px;
+    border-radius: 8px;
+    background: var(--c-marino);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 6px 20px rgba(17, 27, 48, 0.2);
   }
 
   &__kpi {
@@ -63,6 +80,25 @@
   }
 
   &__nombre { font-weight: 600; }
+
+  // Por evento: qué la provocó, junto al nombre.
+  &__disparador {
+    margin-left: 6px;
+    padding: 1px 8px;
+    font-size: 11px;
+    vertical-align: middle;
+  }
+
+  // Por evento: qué pasó, en una línea (completo en el tooltip y en el panel).
+  &__motivo {
+    max-width: 320px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--c-acero);
+  }
 
   &__sub-celda {
     font-size: 12px;

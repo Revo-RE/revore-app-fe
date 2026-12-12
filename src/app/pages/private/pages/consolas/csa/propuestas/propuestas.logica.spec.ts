@@ -1,5 +1,5 @@
 import type { Propuesta } from '../../datos/propuestas.repo';
-import type { InstanciaRutina } from '../../datos/rutina.repo';
+import type { CatalogoRutina, InstanciaRutina } from '../../datos/rutina.repo';
 import type { PerfilConsola } from '../../nucleo/tipos';
 import {
   AVISO_INCOMPLETA,
@@ -13,6 +13,7 @@ import {
   esDeConversacion,
   esInterna,
   estaCompleta,
+  etiquetaInstancia,
   faltantes,
   formDePropuesta,
   instanciasParaEvidencia,
@@ -77,6 +78,9 @@ function inst(parcial: Partial<InstanciaRutina>): InstanciaRutina {
     justificacion: null,
     motivo_salto: null,
     hecha_en: null,
+    disparador: null,
+    motivo_creacion: null,
+    ocurrencia: 1,
     ...parcial,
   };
 }
@@ -220,6 +224,15 @@ describe('consolas · propuestas (lógica)', () => {
       inst({ id: 'con-evidencia', evidencia_url: 'https://x.com' }),
     ]);
     expect(lista.map(i => i.id)).toEqual(['ok']);
+  });
+
+  it('la etiqueta de la instancia distingue la segunda mini-sesión del mismo proyecto', () => {
+    const catalogo = [{ id: 'c', nombre: 'Mini-sesión' } as CatalogoRutina];
+    const primera = inst({ proyecto_id: 'p1', proyecto_nombre: 'Torre' });
+    const segunda = inst({ proyecto_id: 'p1', proyecto_nombre: 'Torre', ocurrencia: 2 });
+    expect(etiquetaInstancia(primera, catalogo, '2026-S49')).toBe('Mini-sesión · Torre');
+    expect(etiquetaInstancia(segunda, catalogo, '2026-S49')).toBe('Mini-sesión (2) · Torre');
+    expect(etiquetaInstancia(segunda, catalogo, '2026-S50')).toBe('Mini-sesión (2) · Torre (2026-S49)');
   });
 
   it('arma la cartera con los clientes y proyectos de la rutina', () => {

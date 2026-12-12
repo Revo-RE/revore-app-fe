@@ -1,6 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { SesionConsolaService } from '../../nucleo/sesion-consola.service';
-import { RutinaRepo, type CatalogoRutina, type InstanciaRutina } from '../../datos/rutina.repo';
+import {
+  RutinaRepo,
+  type CatalogoPorEvento,
+  type CatalogoRutina,
+  type InstanciaRutina,
+  type PorEventoCreada,
+} from '../../datos/rutina.repo';
 import { ActividadesRepo, type Actividad } from '../../datos/actividades.repo';
 import { EscalamientosRepo, type EscalamientoVivo } from '../../datos/escalamientos.repo';
 import type { ErrorConsola } from '../../nucleo/errores';
@@ -17,16 +23,21 @@ import {
 } from '../../nucleo/semana';
 import { AvisoErrorComponent } from '../../compartido/aviso-error/aviso-error.component';
 import { PanelInstanciaComponent } from './panel-instancia.component';
+import { BotonPorEventoComponent } from './boton-por-evento.component';
+import { NuevaPorEventoComponent } from './nueva-por-evento.component';
 import {
   LETRAS_DIA,
   armarFilas,
   casillasBloqueadas,
   diasMarcados,
+  disparadorDe,
   estatusDe,
   idsDeAgrupadas,
+  instanciasPorEvento,
   leerDias,
   letraDeHoy,
   motivoSoloLectura,
+  nombreDeFila,
   puedeReabrir,
   resumir,
   tooltipProyectos,
@@ -42,10 +53,12 @@ const NOMBRE_DIA: Record<LetraDia, string> = { L: 'lunes', M: 'martes', X: 'mié
 /**
  * Rutina de la semana (mockup CSA 04). El CSA ve y cierra la suya; el director
  * elige un CSA y la ve en solo lectura. Las semanas pasadas son de solo lectura.
+ * En la semana en curso, el CSA registra las instancias por evento ("Nueva
+ * mini-sesión"); la base las crea con consolas_crear_por_evento.
  */
 @Component({
   selector: 'app-rutina',
-  imports: [AvisoErrorComponent, PanelInstanciaComponent, SelectorCsaComponent],
+  imports: [AvisoErrorComponent, PanelInstanciaComponent, SelectorCsaComponent, BotonPorEventoComponent, NuevaPorEventoComponent],
   providers: [VistaCsaService],
   templateUrl: './rutina.component.html',
   styleUrl: './rutina.component.scss',
@@ -115,6 +128,20 @@ export class RutinaComponent {
     return perfil ? `${perfil.rol}:${perfil.csa_nombre ?? perfil.nombre}` : '';
   });
 
+  // ─── Por evento (mini-sesiones) ─────────────────────────────────────────
+
+  /** Las instancias por evento que el CSA de la sesión puede crear esta semana. */
+  protected readonly porEvento = signal<CatalogoPorEvento[]>([]);
+  /** Solo el CSA dueño, en la semana en curso, y si hay alguna que le toque. */
+  protected readonly puedeCrearPorEvento = computed(
+    () => this.vista.esDueno() && this.esSemanaActual() && !this.soloLectura() && this.porEvento().length > 0,
+  );
+  /** La que se está registrando (diálogo abierto). */
+  protected readonly creando = signal<CatalogoPorEvento | null>(null);
+  protected readonly aviso = signal<string | null>(null);
+  private temporizadorAviso: ReturnType<typeof setTimeout> | undefined;
+  private porEventoDe: string | null = null;
+
   private catalogo: CatalogoRutina[] | null = null;
   private solicitud = 0;
 
@@ -129,6 +156,46 @@ export class RutinaComponent {
         else this.filas.set([]);
       });
     });
+    // Lo que el CSA puede crear por evento: una vez por usuario y semana en curso.
+    effect(() => {
+      const usuarioId = this.perfil()?.id;
+      const semanaActual = this.semanaActual();
+      const dueno = this.vista.esDueno();
+      untracked(() => {
+        const clave = usuarioId && semanaActual && dueno ? `${usuarioId}|${semanaActual}` : null;
+        if (!clave || clave === this.porEventoDe) return;
+        this.porEventoDe = clave;
+        void this.cargarPorEvento(usuarioId as string, semanaActual as string);
+      });
+    });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.temporizadorAviso));
+  }
+
+  private async cargarPorEvento(usuarioId: string, semanaActual: string): Promise<void> {
+    const r = await this.rutina.porEventoPosibles(usuarioId);
+    if (!r.ok) {
+      // Sin la lista no hay botón; la rutina sigue funcionando.
+      console.warn('[consolas] No se leyeron las instancias por evento', r.error);
+      this.porEventoDe = null;
+      return;
+    }
+    this.porEvento.set(instanciasPorEvento(r.datos.catalogo, r.datos.asignadas, semanaActual));
+  }
+
+  /** Registrada: aviso, la fila aparece y se abre su panel para agregar la actividad o el escalamiento. */
+  protected async alRegistrar(c: PorEventoCreada): Promise<void> {
+    this.creando.set(null);
+    this.avisar(`Mini-sesión registrada en ${c.semana || this.semanaActual() || 'la semana en curso'}`);
+    const semana = this.semana();
+    const csa = this.csa();
+    if (semana && csa) await this.cargar(semana, csa);
+    if (c.instanciaId && this.filas().some(f => f.instancia.id === c.instanciaId)) this.abierta.set(c.instanciaId);
+  }
+
+  private avisar(texto: string, ms = 5000): void {
+    clearTimeout(this.temporizadorAviso);
+    this.aviso.set(texto);
+    this.temporizadorAviso = setTimeout(() => this.aviso.set(null), ms);
   }
 
   // ─── Carga ──────────────────────────────────────────────────────────────
@@ -265,6 +332,16 @@ export class RutinaComponent {
   }
 
   // ─── Textos ─────────────────────────────────────────────────────────────
+
+  /** Nombre de la instancia, con "(2)" si es la segunda del mismo proyecto esa semana. */
+  protected nombre(fila: FilaRutina): string {
+    return nombreDeFila(fila.catalogo?.nombre ?? 'Instancia', fila.instancia.ocurrencia);
+  }
+
+  /** Chip de qué la provocó (solo las por evento). */
+  protected disparador(fila: FilaRutina) {
+    return disparadorDe(fila.instancia.disparador);
+  }
 
   protected estatus(fila: FilaRutina) {
     return estatusDe(fila.instancia);

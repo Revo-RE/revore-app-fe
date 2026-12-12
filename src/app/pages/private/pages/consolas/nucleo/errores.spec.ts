@@ -52,6 +52,14 @@ describe('consolas · traducirError', () => {
       expect(catalogo.mensaje).toBe('Ya hay una instancia activa con ese nombre.');
     });
 
+    it('mini-sesión: por_evento muestra el mensaje de la base', () => {
+      const e = traducirError(pg('P0001', 'Esa instancia no es por evento.', 'por_evento'));
+      expect(e.tipo).toBe('validacion');
+      expect(e.titulo).toBe('No se registró');
+      expect(e.mensaje).toBe('Esa instancia no es por evento.');
+      expect(traducirError(pg('P0001', '', 'por_evento')).mensaje).toBe('La base no aceptó la mini-sesión.');
+    });
+
     it('el hint manda aunque el SQLSTATE sea otro, y tolera mayúsculas y espacios', () => {
       expect(traducirError(pg('XX000', 'x', ' Sellado ')).tipo).toBe('sellado');
     });

@@ -25,6 +25,9 @@
         <button type="button" class="c-boton c-boton--secundario c-boton--chico" [disabled]="!semana()" (click)="irASemana(1)">
           Siguiente ›
         </button>
+        @if (puedeCrearPorEvento()) {
+          <app-boton-por-evento [opciones]="porEvento()" (elegir)="creando.set($event)" />
+        }
       </div>
     </div>
 
@@ -102,7 +105,15 @@
       @for (f of filas(); track f.instancia.id) {
         <tbody>
           <tr>
-            <td class="rutina__nombre">{{ f.catalogo?.nombre ?? 'Instancia' }}</td>
+            <td class="rutina__nombre">
+              {{ nombre(f) }}
+              @if (disparador(f); as d) {
+                <span class="c-pill rutina__disparador" [class.c-pill--atencion]="d.atencion">{{ d.etiqueta }}</span>
+              }
+              @if (f.instancia.motivo_creacion; as m) {
+                <div class="rutina__motivo" [attr.title]="m">{{ m }}</div>
+              }
+            </td>
             <td [attr.title]="tooltipUnidad(f)">
               {{ unidad(f).titulo }}
               @if (unidad(f).sub; as sub) {
@@ -212,5 +223,13 @@
         </tbody>
       }
     </table>
+  }
+
+  @if (creando(); as c) {
+    <app-nueva-por-evento [instancia]="c" (registrada)="alRegistrar($event)" (cerrar)="creando.set(null)" />
+  }
+
+  @if (aviso(); as t) {
+    <div class="rutina__aviso" role="status">{{ t }}</div>
   }
 </section>

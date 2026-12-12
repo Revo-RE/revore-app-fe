@@ -1,6 +1,6 @@
 // Lógica pura de la pantalla de rutina: sin Angular ni Supabase, para probarla aparte.
 import type { Actividad } from '../../datos/actividades.repo';
-import type { CatalogoRutina, InstanciaRutina } from '../../datos/rutina.repo';
+import type { CatalogoPorEvento, CatalogoRutina, InstanciaRutina, ProyectoMio } from '../../datos/rutina.repo';
 import type { PerfilConsola } from '../../nucleo/tipos';
 import { compararSemanas, rangoDe } from '../../nucleo/semana';
 import { esDueno } from '../../nucleo/csa';
@@ -127,8 +127,14 @@ export function armarFilas(
         (a.catalogo?.orden ?? 999) - (b.catalogo?.orden ?? 999) ||
         texto(a.instancia.cliente_nombre).localeCompare(texto(b.instancia.cliente_nombre)) ||
         texto(a.instancia.proyecto_nombre).localeCompare(texto(b.instancia.proyecto_nombre)) ||
-        texto(a.instancia.contraparte_nombre).localeCompare(texto(b.instancia.contraparte_nombre)),
+        texto(a.instancia.contraparte_nombre).localeCompare(texto(b.instancia.contraparte_nombre)) ||
+        (a.instancia.ocurrencia ?? 1) - (b.instancia.ocurrencia ?? 1),
     );
+}
+
+/** El nombre de la fila, con "(2)" si es la segunda del mismo proyecto (o cliente) esa semana. */
+export function nombreDeFila(nombre: string, ocurrencia: number | null | undefined): string {
+  return ocurrencia && ocurrencia > 1 ? `${nombre} (${ocurrencia})` : nombre;
 }
 
 export interface ResumenRutina {
@@ -221,4 +227,108 @@ export function validarHecha(f: FormHecha): string | null {
 
 export function validarSalto(motivo: string): string | null {
   return motivo.trim() ? null : 'Escribe el motivo para saltarla.';
+}
+
+// ─── Por evento (mini-sesiones) ────────────────────────────────────────────
+
+export interface Disparador {
+  valor: string;
+  etiqueta: string;
+  /** Bandera roja y crisis: el chip va con el estilo de atención (marino). */
+  atencion: boolean;
+}
+
+export const DISPARADORES: readonly Disparador[] = [
+  { valor: 'bandera_roja', etiqueta: 'Bandera roja', atencion: true },
+  { valor: 'pedido_fuera_de_rutina', etiqueta: 'Pedido fuera de rutina', atencion: false },
+  { valor: 'evento_de_mercado', etiqueta: 'Evento de mercado', atencion: false },
+  { valor: 'crisis', etiqueta: 'Crisis', atencion: true },
+  { valor: 'otro', etiqueta: 'Otro', atencion: false },
+];
+
+/** El chip de la fila; null en las generadas. Un valor desconocido sale tal cual, neutro. */
+export function disparadorDe(valor: string | null | undefined): Disparador | null {
+  const v = valor?.trim();
+  if (!v) return null;
+  return DISPARADORES.find(d => d.valor === v) ?? { valor: v, etiqueta: v, atencion: false };
+}
+
+/** Cadencia `por_evento` (tolera "Por evento"). */
+export function esPorEvento(cadencia: string | null | undefined): boolean {
+  return (cadencia ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[\s-]+/g, '_') === 'por_evento';
+}
+
+/**
+ * Las instancias por evento que el CSA puede crear esta semana: por evento,
+ * activas y no eliminadas (así llegan del repo), vigentes (sin `vigente_desde`
+ * o desde una semana que ya empezó) y para todos los CSA o asignadas a él. En
+ * `orden`. La base revisa lo mismo al crearla.
+ */
+export function instanciasPorEvento(
+  catalogo: CatalogoPorEvento[],
+  asignadas: readonly string[],
+  semanaActual: string | null,
+): CatalogoPorEvento[] {
+  if (!semanaActual) return [];
+  const suyas = new Set(asignadas);
+  return catalogo
+    .filter(c => esPorEvento(c.cadencia))
+    .filter(c => !c.vigente_desde || compararSemanas(c.vigente_desde, semanaActual) <= 0)
+    .filter(c => c.para_todos || suyas.has(c.id))
+    .sort((a, b) => a.orden - b.orden);
+}
+
+export interface GrupoDeProyectos {
+  cliente: string;
+  proyectos: { id: string; nombre: string }[];
+}
+
+/** El select de proyecto: agrupado por cliente, sin repetir, por nombre. */
+export function proyectosPorCliente(proyectos: ProyectoMio[]): GrupoDeProyectos[] {
+  const grupos = new Map<string, Map<string, string>>();
+  for (const p of proyectos) {
+    if (!p.proyecto_id) continue;
+    const cliente = p.cliente_nombre?.trim() || 'Sin cliente';
+    const grupo = grupos.get(cliente) ?? new Map<string, string>();
+    grupo.set(p.proyecto_id, p.proyecto_nombre?.trim() || 'Proyecto sin nombre');
+    grupos.set(cliente, grupo);
+  }
+  return [...grupos.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([cliente, ps]) => ({
+      cliente,
+      proyectos: [...ps.entries()].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre)),
+    }));
+}
+
+/** El select de cliente: los `cliente_nombre` distintos, por nombre. */
+export function clientesDe(proyectos: ProyectoMio[]): string[] {
+  return [...new Set(proyectos.map(p => p.cliente_nombre?.trim()).filter((c): c is string => !!c))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+}
+
+export const MAX_QUE_PASO = 500;
+
+export interface FormPorEvento {
+  disparador: string;
+  proyectoId: string;
+  clienteNombre: string;
+  quePaso: string;
+}
+
+/** Lo que el diálogo puede revisar; la base revisa lo mismo y que el proyecto o cliente sea del CSA. */
+export function validarPorEvento(f: FormPorEvento, unidad: string): string | null {
+  if (!DISPARADORES.some(d => d.valor === f.disparador)) return 'Elige qué la provocó.';
+  if (unidad === 'proyecto' && !f.proyectoId) return 'Elige el proyecto.';
+  if (unidad === 'cliente' && !f.clienteNombre) return 'Elige el cliente.';
+  const quePaso = f.quePaso.trim();
+  if (!quePaso) return 'Escribe qué pasó.';
+  if (quePaso.length > MAX_QUE_PASO) return `«¿Qué pasó?» admite hasta ${MAX_QUE_PASO} caracteres.`;
+  return null;
 }

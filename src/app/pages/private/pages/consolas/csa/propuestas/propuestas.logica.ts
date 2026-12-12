@@ -6,7 +6,7 @@ import type { Cartera } from '../../nucleo/cartera';
 import { esDueno } from '../../nucleo/csa';
 import { textoONulo } from '../../nucleo/formularios';
 import { etiquetaRol } from '../../compartido/form-actividad/actividad.logica';
-import { unidadDe } from '../rutina/rutina.logica';
+import { nombreDeFila, unidadDe } from '../rutina/rutina.logica';
 
 export { carteraDe, idsPorNombrar, type Cartera } from '../../nucleo/cartera';
 
@@ -167,7 +167,7 @@ export function etiquetaInstancia(instancia: InstanciaRutina, catalogo: Catalogo
   const nombre = catalogo.find(c => c.id === instancia.catalogo_id)?.nombre ?? 'Instancia';
   const unidad = unidadDe(instancia).titulo;
   const otraSemana = semanaActual && instancia.semana !== semanaActual ? ` (${instancia.semana})` : '';
-  return `${nombre} · ${unidad}${otraSemana}`;
+  return `${nombreDeFila(nombre, instancia.ocurrencia)} · ${unidad}${otraSemana}`;
 }
 
 /** Para "Evidencia de…": instancias de la semana en curso, pendientes y sin evidencia. */

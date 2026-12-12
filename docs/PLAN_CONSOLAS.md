@@ -128,6 +128,16 @@ la marca y la idea de la pantalla de usuarios.
 | Una retirada se puede eliminar (`consolas_catalogo_eliminar`, motivo obligatorio): marca `eliminado_en`, sale de la Configuración y no se puede reactivar. Su fila y sus filas de rutina pasadas se quedan. Una activa no se puede eliminar. | Solo el catálogo de Configuración filtra `eliminado_en is null`. Rutina, Compromisos y Estadísticas nunca filtran por `eliminado_en` ni por `activo`. El historial del catálogo trae el nombre con cada cambio, así que los de una eliminada siguen con su nombre. |
 | Historial del catálogo: acciones nuevas `alcance` ("Cambio de CSA") y `eliminacion` ("Eliminación"). Las funciones son solo de directores (hint `sin_acceso`); la validación llega con hint `catalogo` y se muestra tal cual. | Etiquetas nuevas; ningún hint nuevo. |
 
+**11 dic 2026 (mini-sesión: instancias por evento):**
+
+| Decisión | Efecto en el plan |
+|---|---|
+| Axel aplicó `20261211010000_consolas_mini_sesion`. El CSA crea una instancia por evento en la semana en curso con `consolas_crear_por_evento(p_catalogo_id, p_disparador, p_motivo, p_proyecto_id?, p_cliente_nombre?)`; regresa `instancia_id`, `semana`, `nombre`, `cliente_nombre`, `proyecto_nombre` y `ocurrencia`. `consolas_mis_proyectos()` da su cartera (`cliente_nombre`, `proyecto_id`, `proyecto_nombre`). | Las dos entran a `FuncionConsola`. Botón "Nueva mini-sesión" en la Rutina del CSA (pantalla 1). Pregunta 3 construida. |
+| `rutina_instancias` gana `disparador` (`bandera_roja`, `pedido_fuera_de_rutina`, `evento_de_mercado`, `crisis`, `otro`), `motivo_creacion` (hasta 500) y `ocurrencia` (la segunda del mismo proyecto o cliente en la semana es 2). | Chip del disparador junto al nombre, "qué pasó" debajo y "(2)" en el nombre, en la Rutina del CSA y del director, en el panel y en "Ligar a la rutina" de Propuestas. |
+| Qué instancias ofrece: `rutina_catalogo` con cadencia `por_evento`, `activo`, sin `eliminado_en`, `vigente_desde` nulo o ya empezado, y `para_todos` o asignada al CSA en `rutina_catalogo_csas` (`activo`). La base revisa lo mismo al crear. | La app filtra igual (y por `rol = 'csa'`). No filtra por `desde_semana` de la asignación: si la base no la acepta, se ve su mensaje. |
+| Errores: P0001 con hint `por_evento` (validación) o `sin_acceso`; el mensaje de la base se muestra tal cual. | `por_evento` entra a los hints con mensaje propio. |
+| Bandera roja y Crisis van con estilo de atención; las demás, neutras. Por §3.8 la Rutina sigue en marino y gris: "atención" es el chip con borde y barra izquierda marino oscuro, sin rojo ni ámbar. | `.c-pill--atencion` en los estilos compartidos. |
+
 ---
 
 ## 1. Lo que hay hoy
@@ -189,7 +199,7 @@ la marca y la idea de la pantalla de usuarios.
 | Alertas | `alertas/*` | `alerts`, `alert_executions`, `Proyectos` (sesión); ejecutar va por el backend |
 | IA, Marketing, Product definition, Inventario | varias | backend con service role |
 | **Consolas · acceso (fase 0)** | `consolas` | `consola_usuarios` (fila propia) y `rpc('consolas_semana_actual')` (sesión) |
-| **Consolas · Rutina (fase 1)** | `consolas/csa/rutina` | lee `rutina_instancias`, `rutina_catalogo`, `escalamientos` y `consola_usuarios` (director: lista de CSAs); actualiza `rutina_instancias` e inserta en `actividades` (sesión) |
+| **Consolas · Rutina (fase 1)** | `consolas/csa/rutina` | lee `rutina_instancias`, `rutina_catalogo`, `rutina_catalogo_csas` (las suyas), `escalamientos` y `consola_usuarios` (director: lista de CSAs); actualiza `rutina_instancias`, inserta en `actividades` y crea las por evento con `rpc('consolas_crear_por_evento')` y `rpc('consolas_mis_proyectos')` (sesión) |
 
 **Metas (Sales Tools · Configuración):** usa la sesión del usuario. `updateMeta` y
 `deleteMeta` piden `.select('id')` y tratan 0 filas como error, porque RLS bloquea sin
@@ -459,6 +469,10 @@ instanciasDeSemana(semana: string, csaNombre: string): Promise<Resultado<Instanc
 marcarHecha(id: string, cierre: { evidenciaUrl?: string; sinHallazgos: boolean; justificacion?: string }): Promise<Resultado<InstanciaRutina>>
 saltar(id: string, motivo: string): Promise<Resultado<InstanciaRutina>>
 marcarDias(id: string, dias: Record<string, boolean>): Promise<Resultado<InstanciaRutina>>
+// 11 dic: mini-sesión
+porEventoPosibles(usuarioId: string): Promise<Resultado<{ catalogo: CatalogoPorEvento[]; asignadas: string[] }>>
+misProyectos(): Promise<Resultado<ProyectoMio[]>>
+crearPorEvento(n: NuevaPorEvento): Promise<Resultado<PorEventoCreada>>
 ```
 
 `marcarHecha` solo manda los campos que trae el cierre: no borra una evidencia o
@@ -618,8 +632,27 @@ detalle técnico.
   - Director: selector de CSA (`?csa=`) y casilla "Incluir el CSA de prueba". Todo en
     solo lectura.
   - Errores esperados: `sellado`, las dos partes del candado, `salto_con_motivo`.
-- **Fuera de la fase 1:**
-  - La mini-sesión por disparador (pregunta 3).
+- **Nueva mini-sesión (11 dic):**
+  - Botón "Nueva mini-sesión" junto a la navegación de semanas, solo para el CSA dueño en
+    la semana en curso, y solo si le aplica al menos una instancia por evento (§0, 11
+    dic). No aparece en semanas pasadas ni futuras, ni para el director.
+  - Con una sola instancia por evento el botón abre su diálogo; con varias, un menú con el
+    nombre de cada una.
+  - Diálogo con el nombre de la instancia como título (y sus notas debajo):
+    - "¿Qué la provocó?" (obligatorio): Bandera roja · Pedido fuera de rutina · Evento de
+      mercado · Crisis · Otro.
+    - Por proyecto: "Proyecto" (obligatorio) de `consolas_mis_proyectos`, agrupado por
+      cliente. Por cliente: "Cliente" (obligatorio), los `cliente_nombre` distintos. Por
+      CSA: nada que elegir. Con una sola opción, ya queda elegida.
+    - "¿Qué pasó?" (obligatorio, hasta 500, con contador).
+    - "Evidencia para cerrarla: el diagnóstico y la actividad o el escalamiento que salga."
+    - Cancelar · Registrar. Si la base la rechaza, el diálogo se queda con su mensaje.
+  - Al registrar: aviso "Mini-sesión registrada en {semana}", la fila aparece y se abre su
+    panel. Se cierra como cualquier fila (candado, saltar con motivo, reabrir).
+  - En la fila (CSA y director): chip del disparador junto al nombre (Bandera roja y
+    Crisis con estilo de atención), "qué pasó" debajo en una línea (completo al pasar el
+    mouse) y "(2)" en el nombre si `ocurrencia` > 1. El panel muestra "Qué la provocó" y
+    "Qué pasó" completo.
 - **Supuesto:** el generador ya aplica `rutina_proyectos_ajustes`; la pantalla no filtra
   con ella (pregunta 9).
 
@@ -1276,6 +1309,26 @@ lunes a las 6:00 se genera.
 6. **Valentina:** no ve la pestaña ni acciones del catálogo; las funciones desde su sesión
    responden "Solo los directores configuran la rutina.".
 
+**Pasos de prueba de "Nueva mini-sesión" (11 dic)** (cuenta de Valentina, CSA `PRUEBA`;
+Axel = director). Solo con el CSA PRUEBA; las actividades de prueba empiezan con "[PRUEBA]".
+
+1. **Selector.** Rutina, semana en curso: "Nueva mini-sesión" junto a "Siguiente ›" (o el
+   menú, si hay varias). En el diálogo, "Proyecto" muestra el grupo "Grupo San Carlos" con
+   "INFORMACION GENERAL".
+2. **Registrar Crisis.** Crisis, ese proyecto, "[PRUEBA] el gerente renunció". Aviso
+   "Mini-sesión registrada en 2026-S50"; la fila aparece con el chip "Crisis" (atención),
+   el texto debajo, y su panel abierto con "Qué la provocó" y "Qué pasó".
+3. **Segunda del mismo proyecto.** Bandera roja, mismo proyecto: la fila nueva dice
+   "… (2)" con el chip "Bandera roja".
+4. **Cerrarlas.** "Hecha" con evidencia y sin actividad derivada: el candado lo bloquea.
+   Agregar la actividad "[PRUEBA] …" y cerrarla. La otra: "Saltar" con motivo.
+5. **Semana pasada:** "‹ Anterior" no tiene el botón.
+6. **Validación:** sin disparador ("Elige qué la provocó."), sin proyecto ("Elige el
+   proyecto.") o sin "¿Qué pasó?" ("Escribe qué pasó.") no se registra; el textarea no
+   pasa de 500.
+7. **Director:** Rutina de PRUEBA (con "Incluir el CSA de prueba"): las dos filas con sus
+   chips, el texto y el "(2)", en solo lectura y sin el botón.
+
 **Pasos de prueba de lo acordado en vivo (3 dic)** (cuenta de Valentina, CSA `PRUEBA`; en
 claude.ai con el conector Revore_supabase). Los títulos de prueba empiezan con "[PRUEBA]".
 
@@ -1349,7 +1402,13 @@ claude.ai con el conector Revore_supabase). Los títulos de prueba empiezan con 
   después como bloque propio; la línea vacía cierra el campo; cita en dos líneas; título y
   liga partidos en la última raya; etiqueta desconocida que no se pega; ligas en el texto
   con puntuación y paréntesis, solo http/https).
-- Total: 188 pruebas, todas pasan contra los tipos generados.
+- Mini-sesión (11 dic): `rutina.logica.spec.ts` (los cinco disparadores y cuáles van con
+  atención, valor vacío o desconocido, cadencia "por evento" con o sin acentos, qué
+  instancias aplican por vigencia y asignación y en qué orden, proyectos por cliente sin
+  repetir, clientes distintos, validación por unidad y el límite de 500, "(2)" y su orden);
+  `propuestas.logica.spec.ts` (la etiqueta "(2)" en "Ligar a la rutina"); el hint
+  `por_evento` en `errores.spec.ts`.
+- Total: 198 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta
@@ -1388,7 +1447,7 @@ rutina (3 filas de cartera por semana) y filas de prueba permanentes (se aceptan
 **De la rutina**
 
 3. ~~Mini-sesión por disparador.~~ Resuelta el 3 dic: no sale en el plan; la crea el CSA
-   cuando ocurre.
+   cuando ocurre. Construida el 11 dic: "Nueva mini-sesión" en la Rutina (pantalla 1).
 
 **Afectan pantallas concretas**
 

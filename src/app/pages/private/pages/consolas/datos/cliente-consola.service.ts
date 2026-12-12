@@ -45,6 +45,9 @@ export type TablaLectura =
 /** Funciones de la base que la app puede llamar. */
 export type FuncionConsola =
   | 'consolas_semana_actual'
+  // Mini-sesiones (instancias por evento): las crea el CSA en la semana en curso.
+  | 'consolas_crear_por_evento'
+  | 'consolas_mis_proyectos'
   | 'consolas_editar_propuesta'
   | 'consolas_evidencia_de_nota'
   | 'consolas_aceptar_propuesta'

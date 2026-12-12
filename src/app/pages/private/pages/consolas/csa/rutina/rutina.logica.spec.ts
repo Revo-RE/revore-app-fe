@@ -1,19 +1,28 @@
 import type { Actividad } from '../../datos/actividades.repo';
-import type { CatalogoRutina, InstanciaRutina } from '../../datos/rutina.repo';
+import type { CatalogoPorEvento, CatalogoRutina, InstanciaRutina, ProyectoMio } from '../../datos/rutina.repo';
 import type { PerfilConsola } from '../../nucleo/tipos';
 import {
   armarFilas,
   casillasBloqueadas,
+  clientesDe,
+  DISPARADORES,
+  disparadorDe,
+  esPorEvento,
   idsDeAgrupadas,
   diasMarcados,
+  instanciasPorEvento,
   leerDias,
   letraDeHoy,
+  MAX_QUE_PASO,
   motivoSoloLectura,
+  nombreDeFila,
+  proyectosPorCliente,
   puedeReabrir,
   resumir,
   tooltipProyectos,
   unidadDe,
   validarHecha,
+  validarPorEvento,
   validarSalto,
 } from './rutina.logica';
 
@@ -37,6 +46,9 @@ function instancia(parcial: Partial<InstanciaRutina>): InstanciaRutina {
     justificacion: null,
     motivo_salto: null,
     hecha_en: null,
+    disparador: null,
+    motivo_creacion: null,
+    ocurrencia: 1,
     ...parcial,
   };
 }
@@ -230,6 +242,136 @@ describe('consolas · rutina (lógica)', () => {
     it('saltar pide motivo', () => {
       expect(validarSalto(' ')).not.toBeNull();
       expect(validarSalto('La agencia canceló')).toBeNull();
+    });
+  });
+
+  describe('por evento (mini-sesiones)', () => {
+    function porEvento(id: string, orden: number, parcial: Partial<CatalogoPorEvento> = {}): CatalogoPorEvento {
+      return {
+        id,
+        nombre: id,
+        cadencia: 'por_evento',
+        unidad: 'proyecto',
+        notas: null,
+        orden,
+        vigente_desde: null,
+        para_todos: true,
+        ...parcial,
+      };
+    }
+
+    function proyecto(cliente: string | null, id: string, nombre: string): ProyectoMio {
+      return { cliente_nombre: cliente, proyecto_id: id, proyecto_nombre: nombre } as ProyectoMio;
+    }
+
+    it('disparadores: bandera roja y crisis con atención; los demás neutros', () => {
+      expect(DISPARADORES.map(d => d.etiqueta)).toEqual([
+        'Bandera roja',
+        'Pedido fuera de rutina',
+        'Evento de mercado',
+        'Crisis',
+        'Otro',
+      ]);
+      expect(DISPARADORES.filter(d => d.atencion).map(d => d.valor)).toEqual(['bandera_roja', 'crisis']);
+      expect(disparadorDe('crisis')?.etiqueta).toBe('Crisis');
+      expect(disparadorDe('evento_de_mercado')?.atencion).toBeFalse();
+    });
+
+    it('disparador: nada en las generadas; un valor desconocido sale tal cual y neutro', () => {
+      expect(disparadorDe(null)).toBeNull();
+      expect(disparadorDe(undefined)).toBeNull();
+      expect(disparadorDe('  ')).toBeNull();
+      expect(disparadorDe('auditoria')).toEqual({ valor: 'auditoria', etiqueta: 'auditoria', atencion: false });
+    });
+
+    it('cadencia por evento, con o sin acentos y espacios', () => {
+      expect(esPorEvento('por_evento')).toBeTrue();
+      expect(esPorEvento('Por evento')).toBeTrue();
+      expect(esPorEvento('por-evento')).toBeTrue();
+      expect(esPorEvento('semanal')).toBeFalse();
+      expect(esPorEvento(null)).toBeFalse();
+    });
+
+    it('instancias que aplican: por evento, vigentes y para todos o asignadas; en orden', () => {
+      const catalogo = [
+        porEvento('asignada', 3, { para_todos: false }),
+        porEvento('otra-csa', 4, { para_todos: false }),
+        porEvento('todos', 1),
+        porEvento('semanal', 0, { cadencia: 'semanal' }),
+        porEvento('futura', 2, { vigente_desde: '2026-S51' }),
+        porEvento('ya-vigente', 5, { vigente_desde: '2026-S50' }),
+      ];
+      expect(instanciasPorEvento(catalogo, ['asignada'], '2026-S50').map(c => c.id)).toEqual([
+        'todos',
+        'asignada',
+        'ya-vigente',
+      ]);
+      expect(instanciasPorEvento(catalogo, [], '2026-S51').map(c => c.id)).toEqual(['todos', 'futura', 'ya-vigente']);
+      expect(instanciasPorEvento(catalogo, ['asignada'], null)).toEqual([]);
+    });
+
+    it('proyectos agrupados por cliente, sin repetir y por nombre', () => {
+      const grupos = proyectosPorCliente([
+        proyecto('Grupo San Carlos', 'p2', 'Torre Norte'),
+        proyecto('Grupo San Carlos', 'p1', 'INFORMACION GENERAL'),
+        proyecto('Grupo San Carlos', 'p1', 'INFORMACION GENERAL'),
+        proyecto('Alfa', 'p3', 'Lomas'),
+        proyecto(null, 'p4', 'Suelto'),
+      ]);
+      expect(grupos).toEqual([
+        { cliente: 'Alfa', proyectos: [{ id: 'p3', nombre: 'Lomas' }] },
+        {
+          cliente: 'Grupo San Carlos',
+          proyectos: [
+            { id: 'p1', nombre: 'INFORMACION GENERAL' },
+            { id: 'p2', nombre: 'Torre Norte' },
+          ],
+        },
+        { cliente: 'Sin cliente', proyectos: [{ id: 'p4', nombre: 'Suelto' }] },
+      ]);
+    });
+
+    it('clientes distintos, por nombre', () => {
+      expect(
+        clientesDe([
+          proyecto('Grupo San Carlos', 'p1', 'A'),
+          proyecto('Alfa', 'p2', 'B'),
+          proyecto('Grupo San Carlos', 'p3', 'C'),
+          proyecto(null, 'p4', 'D'),
+        ]),
+      ).toEqual(['Alfa', 'Grupo San Carlos']);
+    });
+
+    it('validación del diálogo según la unidad', () => {
+      const base = { disparador: 'crisis', proyectoId: 'p1', clienteNombre: 'Alfa', quePaso: 'Renunció el gerente' };
+      expect(validarPorEvento({ ...base, disparador: '' }, 'proyecto')).toBe('Elige qué la provocó.');
+      expect(validarPorEvento({ ...base, disparador: 'inventado' }, 'csa')).toBe('Elige qué la provocó.');
+      expect(validarPorEvento({ ...base, proyectoId: '' }, 'proyecto')).toBe('Elige el proyecto.');
+      expect(validarPorEvento({ ...base, proyectoId: '' }, 'cliente')).toBeNull();
+      expect(validarPorEvento({ ...base, clienteNombre: '' }, 'cliente')).toBe('Elige el cliente.');
+      expect(validarPorEvento({ ...base, proyectoId: '', clienteNombre: '' }, 'csa')).toBeNull();
+      expect(validarPorEvento({ ...base, quePaso: '   ' }, 'proyecto')).toBe('Escribe qué pasó.');
+      expect(validarPorEvento({ ...base, quePaso: 'x'.repeat(MAX_QUE_PASO) }, 'proyecto')).toBeNull();
+      expect(validarPorEvento({ ...base, quePaso: 'x'.repeat(MAX_QUE_PASO + 1) }, 'proyecto')).toBe(
+        '«¿Qué pasó?» admite hasta 500 caracteres.',
+      );
+    });
+
+    it('la segunda del mismo proyecto lleva "(2)" y va después de la primera', () => {
+      expect(nombreDeFila('Mini-sesión', 1)).toBe('Mini-sesión');
+      expect(nombreDeFila('Mini-sesión', null)).toBe('Mini-sesión');
+      expect(nombreDeFila('Mini-sesión', 2)).toBe('Mini-sesión (2)');
+
+      const cat = { ...catalogo('mini', 9), unidad: 'proyecto' };
+      const filas = armarFilas(
+        [
+          instancia({ id: 'b', catalogo_id: 'mini', proyecto_id: 'p1', proyecto_nombre: 'Torre', ocurrencia: 2 }),
+          instancia({ id: 'a', catalogo_id: 'mini', proyecto_id: 'p1', proyecto_nombre: 'Torre', ocurrencia: 1 }),
+        ],
+        [cat],
+        [],
+      );
+      expect(filas.map(f => f.instancia.id)).toEqual(['a', 'b']);
     });
   });
 });

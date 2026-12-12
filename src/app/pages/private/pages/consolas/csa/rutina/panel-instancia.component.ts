@@ -23,7 +23,7 @@ import {
   type DatosActividad,
 } from '../../compartido/form-actividad/form-actividad.component';
 import { etiquetaRol } from '../../compartido/form-actividad/actividad.logica';
-import { estatusDe, validarHecha, validarSalto, type FilaRutina } from './rutina.logica';
+import { disparadorDe, estatusDe, validarHecha, validarSalto, type FilaRutina } from './rutina.logica';
 import { esAgrupada } from '../../nucleo/cartera';
 
 /** Errores tras los que conviene recargar la rutina: la fila cambió o ya no se puede tocar. */
@@ -68,6 +68,8 @@ export class PanelInstanciaComponent {
   protected readonly derivadas = computed(() => this.fila().derivadas);
   protected readonly estatus = computed(() => estatusDe(this.instancia()));
   protected readonly esDiaria = computed(() => this.catalogo()?.cadencia === 'diaria');
+  /** Por evento: qué la provocó (null en las generadas). */
+  protected readonly disparador = computed(() => disparadorDe(this.instancia().disparador));
   protected readonly hechaEn = computed(() => {
     const iso = this.instancia().hecha_en;
     return iso ? etiquetaMomento(iso) : '';

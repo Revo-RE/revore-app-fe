@@ -145,6 +145,8 @@
     &--hecha { background: var(--c-marino); border-color: var(--c-marino); color: #fff; }
     &--saltada { background: var(--c-fondo); border-color: var(--c-acero); color: var(--c-texto-2); }
     &--en-curso { background: var(--c-fondo); border-color: var(--c-marino); color: var(--c-marino); }
+    // Atención (bandera roja, crisis): marino fuerte, sin rojo ni ámbar (§3.8).
+    &--atencion { background: var(--c-fondo); border-color: var(--c-marino-oscuro); color: var(--c-marino-oscuro); box-shadow: inset 3px 0 0 var(--c-marino-oscuro); }
   }
 
   // Tira de KPIs.
