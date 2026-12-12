@@ -2781,6 +2781,7 @@ export type Database = {
           creado_en: string
           csa_nombre: string
           dias: Json | null
+          disparador: string | null
           estatus: string
           evidencia_url: string | null
           fecha_objetivo: string | null
@@ -2788,7 +2789,9 @@ export type Database = {
           hecha_en: string | null
           id: string
           justificacion: string | null
+          motivo_creacion: string | null
           motivo_salto: string | null
+          ocurrencia: number
           proyecto_id: string | null
           proyecto_ids: string[] | null
           proyecto_nombre: string | null
@@ -2805,6 +2808,7 @@ export type Database = {
           creado_en?: string
           csa_nombre: string
           dias?: Json | null
+          disparador?: string | null
           estatus?: string
           evidencia_url?: string | null
           fecha_objetivo?: string | null
@@ -2812,7 +2816,9 @@ export type Database = {
           hecha_en?: string | null
           id?: string
           justificacion?: string | null
+          motivo_creacion?: string | null
           motivo_salto?: string | null
+          ocurrencia?: number
           proyecto_id?: string | null
           proyecto_ids?: string[] | null
           proyecto_nombre?: string | null
@@ -2828,6 +2834,7 @@ export type Database = {
           creado_en?: string
           csa_nombre?: string
           dias?: Json | null
+          disparador?: string | null
           estatus?: string
           evidencia_url?: string | null
           fecha_objetivo?: string | null
@@ -2835,7 +2842,9 @@ export type Database = {
           hecha_en?: string | null
           id?: string
           justificacion?: string | null
+          motivo_creacion?: string | null
           motivo_salto?: string | null
+          ocurrencia?: number
           proyecto_id?: string | null
           proyecto_ids?: string[] | null
           proyecto_nombre?: string | null
@@ -3914,6 +3923,16 @@ export type Database = {
         Args: { p_catalogo_id: string; p_motivo: string; p_usuario_id: string }
         Returns: Json
       }
+      consolas_crear_por_evento: {
+        Args: {
+          p_catalogo_id: string
+          p_cliente_nombre?: string
+          p_disparador: string
+          p_motivo: string
+          p_proyecto_id?: string
+        }
+        Returns: Json
+      }
       consolas_csa_de_sesion: {
         Args: Record<PropertyKey, never>
         Returns: Record<string, unknown>
@@ -3961,8 +3980,10 @@ export type Database = {
           actividades_derivadas: number
           clave: string
           cliente_nombre: string
+          disparador: string
           estatus: string
           instancia_id: string
+          motivo_creacion: string
           nombre: string
           notas_del_catalogo: string
           proyecto_id: string
@@ -4018,6 +4039,22 @@ export type Database = {
           p_reunion_fecha?: string
         }
         Returns: Json
+      }
+      consolas_mis_proyectos: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          cliente_nombre: string
+          proyecto_id: string
+          proyecto_nombre: string
+        }[]
+      }
+      consolas_proyectos_de_csa: {
+        Args: { p_csa_nombre: string; p_usuario_id: string }
+        Returns: {
+          cliente_nombre: string
+          proyecto_id: string
+          proyecto_nombre: string
+        }[]
       }
       consolas_rutina_plan: {
         Args: { p_semana: string }
