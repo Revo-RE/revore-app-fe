@@ -354,7 +354,9 @@ Todas cuelgan de `/dashboard/consolas`:
 | 11 | `configuracion` | Usuarios de las consolas, solo lectura | Revo OS | director | 6 |
 
 - **Parámetros de consulta:** la semana va como `?semana=2026-S48`. Cuando el director
-  mira la consola de un CSA, se agrega `?csa=Gina`.
+  mira la consola de un CSA, se agrega `?csa=Gina`. Las pestañas del director conservan
+  `?csa=` al cambiar de pantalla (15 dic); los demás parámetros (semana, filtros,
+  actividad) son de cada pantalla y no pasan.
 - **Menú:** la entrada "Consolas" de `menu.json` apunta a `/dashboard/consolas`. Es
   visible para todos; el guard decide qué se muestra.
 
@@ -1408,7 +1410,9 @@ claude.ai con el conector Revore_supabase). Los títulos de prueba empiezan con 
   repetir, clientes distintos, validación por unidad y el límite de 500, "(2)" y su orden);
   `propuestas.logica.spec.ts` (la etiqueta "(2)" en "Ligar a la rutina"); el hint
   `por_evento` en `errores.spec.ts`.
-- Total: 198 pruebas, todas pasan contra los tipos generados.
+- Pestañas (15 dic): `navegacion.spec.ts` (el director conserva `?csa=`; sin CSA elegido
+  o para el CSA, nada).
+- Total: 200 pruebas, todas pasan contra los tipos generados.
 - Siguientes fases: el cálculo de fechas L−30 y cada repo con un cliente simulado.
 - **Cómo correrlas hoy:** `ng test` falla en todo el repo por dos problemas previos que no
   son de este módulo: al target `test` de `angular.json` le falta

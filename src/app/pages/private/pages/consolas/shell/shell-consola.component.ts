@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect, inject, untracked } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { SesionConsolaService } from '../nucleo/sesion-consola.service';
 import { PropuestasPendientesService } from '../compartido/propuestas-pendientes.service';
 import { ETIQUETA_ROL } from '../nucleo/tipos';
 import { etiquetaRango } from '../nucleo/semana';
-import { NAV_CONSOLA } from './navegacion';
+import { NAV_CONSOLA, parametrosDePestana } from './navegacion';
 
 /**
  * Marco de todas las pantallas de consola: encabezado (consola, persona,
@@ -48,6 +49,12 @@ export class ShellConsolaComponent {
     const perfil = this.perfil();
     return perfil ? NAV_CONSOLA.filter(item => item.roles.includes(perfil.rol)) : [];
   });
+
+  private readonly parametros = toSignal(inject(ActivatedRoute).queryParamMap);
+  /** El CSA que el director está viendo pasa a la siguiente pestaña. */
+  protected readonly parametrosPestana = computed(() =>
+    parametrosDePestana(this.perfil()?.rol, this.parametros()?.get('csa')),
+  );
 
   private readonly propuestas = inject(PropuestasPendientesService);
   /** Propuestas pendientes del CSA conectado (0 para el director). */

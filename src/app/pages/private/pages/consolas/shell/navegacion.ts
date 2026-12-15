@@ -18,3 +18,12 @@ export const NAV_CONSOLA: readonly ItemNav[] = [
   { etiqueta: 'Estadísticas', ruta: `${RUTA_CONSOLAS}/director/estadisticas`, roles: ['director'] },
   { etiqueta: 'Configuración', ruta: `${RUTA_CONSOLAS}/director/configuracion`, roles: ['director'] },
 ];
+
+/**
+ * Query params de las pestañas: el CSA que el director tiene elegido (`?csa=`)
+ * se conserva al cambiar de pestaña. Los demás (semana, filtros, actividad) son
+ * de cada pantalla y no pasan. Al CSA no se le agrega nada: siempre ve lo suyo.
+ */
+export function parametrosDePestana(rol: RolConsola | null | undefined, csa: string | null | undefined): { csa: string } | null {
+  return rol === 'director' && csa ? { csa } : null;
+}

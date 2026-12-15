@@ -35,6 +35,7 @@
       @for (item of nav(); track item.ruta) {
         <a
           [routerLink]="item.ruta"
+          [queryParams]="parametrosPestana()"
           routerLinkActive="activo"
           [routerLinkActiveOptions]="{ exact: !!item.exacto }"
           >{{ item.etiqueta }}
